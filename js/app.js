@@ -1,0 +1,586 @@
+(function () {
+  'use strict';
+
+  const R = window.Rules;
+  const { IDS } = R;
+  const STORAGE_KEY = 'tarneeb-scoreboard';
+
+  const $ = (id) => document.getElementById(id);
+  const app = $('app');
+  const roundModal = $('modalRound');
+  const heartModal = $('modalHeartTransfer');
+  const namesModal = $('modalNames');
+  const confirmModal = $('modalConfirm');
+
+  let state = load();
+  /** الجولة المفتوحة في النافذة: { index, view: 'bids'|'tricks', draft, dirty } */
+  let sheet = null;
+  let lastNames = null;
+
+  /* ---------- الحفظ ---------- */
+
+  function load() {
+    try {
+      return R.hydrate(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    } catch {
+      return null;
+    }
+  }
+
+  function save() {
+    try {
+      if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, currentRound: openIndex() + 1 }));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      toast('تعذر حفظ المباراة في هذا المتصفح. لا تغلق الصفحة.');
+    }
+  }
+
+  /* ---------- مساعدات ---------- */
+
+  const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const name = (id) => `<bdi>${esc(state.players[id].name)}</bdi>`;
+  const signed = (n) => `<bdi dir="ltr">${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}</bdi>`;
+  const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
+
+  function points(n) {
+    if (n === 1) return 'نقطة واحدة';
+    if (n === 2) return 'نقطتان';
+    return `${n} ${n >= 3 && n <= 10 ? 'نقاط' : 'نقطة'}`;
+  }
+
+  /** أول جولة غير محفوظة. */
+  function openIndex() {
+    const i = state.rounds.findIndex((r) => !r.completed);
+    return i === -1 ? state.rounds.length : i;
+  }
+
+  function lastReachable(match) {
+    return match.finished ? match.counted - 1 : openIndex();
+  }
+
+  function ensureOpenRound() {
+    if (state.rounds.every((r) => r.completed)) {
+      const last = state.rounds[state.rounds.length - 1];
+      state.rounds.push(R.createRound(state.rounds.length + 1, (last.dealerId + 1) % 4));
+    }
+  }
+
+  let toastTimer;
+  function toast(message) {
+    const el = $('toast');
+    el.textContent = message;
+    // إعادة الفتح تضع الرسالة فوق أي نافذة مفتوحة.
+    if (el.showPopover) {
+      if (el.matches(':popover-open')) el.hidePopover();
+      el.showPopover();
+    }
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('show');
+      if (el.hidePopover && el.matches(':popover-open')) el.hidePopover();
+    }, 2600);
+  }
+
+  /** يعيد الرسم مع إبقاء التركيز ومكان التمرير. */
+  function paint(container, html) {
+    const active = container.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    const scroller = container.querySelector('.sheet-body');
+    const top = scroller ? scroller.scrollTop : 0;
+    container.innerHTML = html;
+    const next = container.querySelector('.sheet-body');
+    if (next) next.scrollTop = top;
+    if (active) {
+      const el = container.querySelector(`[data-key="${active}"]`);
+      if (el) el.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- الصفحة الرئيسية ---------- */
+
+  function render() {
+    if (!state) {
+      app.innerHTML = setupPage();
+      return;
+    }
+    const match = R.computeMatch(state.rounds);
+    app.innerHTML = `
+      <header class="top">
+        <h1>سجل الطرنيب</h1>
+        <div class="top-actions">
+          <button class="quiet" data-act="names">الأسماء</button>
+          <button class="quiet" data-act="new-game">مباراة جديدة</button>
+        </div>
+      </header>
+      ${resultBanner(match)}
+      ${standings(match)}
+      ${primaryAction(match)}
+      ${history(match)}
+      ${rulesHint()}`;
+  }
+
+  function setupPage() {
+    return `
+      <header class="top"><h1>سجل الطرنيب</h1></header>
+      <form class="setup" data-form="setup" novalidate>
+        <h2>من يلعب؟</h2>
+        <p>اكتب الأسماء بترتيب الجلوس، واختر من يوزّع أولًا.</p>
+        ${nameFields(lastNames || ['', '', '', ''], true)}
+        <p class="error" role="alert"></p>
+        <button class="primary" type="submit">ابدأ المباراة</button>
+      </form>
+      ${rulesHint()}`;
+  }
+
+  function nameFields(names, withDealer) {
+    return `<div class="name-fields">${IDS.map((id) => `
+      <div class="name-field">
+        <input type="text" name="name${id}" value="${esc(names[id])}" placeholder="اللاعب ${id + 1}"
+          aria-label="اسم اللاعب ${id + 1}" maxlength="20" autocomplete="off" enterkeyhint="${id < 3 ? 'next' : 'done'}">
+        ${withDealer ? `<label class="dealer-pick"><input type="radio" name="dealer" value="${id}" ${id === 0 ? 'checked' : ''}><span>يوزّع</span></label>` : ''}
+      </div>`).join('')}</div>`;
+  }
+
+  function resultBanner(match) {
+    const top = Math.max(...match.totals);
+    if (match.finished) {
+      return `<section class="banner win" role="status">
+        <h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${match.counted} ${match.counted >= 3 && match.counted <= 10 ? 'جولات' : 'جولة'}</p></section>`;
+    }
+    if (match.tie) {
+      return `<section class="banner" role="status"><h2>تعادل عند ${top}</h2><p>العبوا جولة إضافية حتى يتقدم لاعب واحد.</p></section>`;
+    }
+    return '';
+  }
+
+  function standings(match) {
+    const order = [...IDS].sort((a, b) => match.totals[b] - match.totals[a] || a - b);
+    const rows = order.map((id) => {
+      const total = match.totals[id];
+      const rank = 1 + IDS.filter((other) => match.totals[other] > total).length;
+      const king = total >= R.KING_AT;
+      return `<li class="lane ${king ? 'is-king' : ''}">
+        <div class="lane-head">
+          <span class="rank" aria-label="المركز ${rank}">${rank}</span>
+          <span class="lane-name">${name(id)}</span>
+          ${king ? '<span class="king">👑 الملك</span>' : ''}
+          <strong class="lane-total" aria-label="${points(total)}">${total}</strong>
+        </div>
+        <div class="track" aria-hidden="true"><span class="fill" style="inline-size:${Math.min(100, (total / R.WIN_AT) * 100)}%"></span></div>
+      </li>`;
+    }).join('');
+    return `<section class="standings" aria-label="الترتيب">
+      <ol>${rows}</ol>
+      <div class="scale" aria-hidden="true"><span style="--at:17">17</span><span style="--at:22">22</span><span style="--at:27">27</span><span style="--at:31">31</span></div>
+    </section>`;
+  }
+
+  function primaryAction(match) {
+    const undo = `<button class="secondary" data-act="undo" ${match.counted ? '' : 'disabled'}>تراجع عن آخر جولة</button>`;
+    if (match.finished) {
+      return `<div class="actions"><button class="primary" data-act="new-game">مباراة جديدة</button>${undo}</div>`;
+    }
+    const index = openIndex();
+    const round = state.rounds[index];
+    const started = IDS.some((id) => round.bids[id] !== null);
+    return `<div class="actions">
+      <button class="primary" data-act="open-round" data-index="${index}">
+        <span>${started ? 'أكمل' : 'سجّل'} الجولة ${round.roundNumber}</span>
+        <small>الموزّع: ${name(round.dealerId)}</small>
+      </button>${undo}</div>`;
+  }
+
+  function marks(round, id) {
+    let out = '';
+    if (round.penalties[id]) out += '<span title="عقوبة">💀</span>';
+    if (round.heartTransfer && round.heartTransfer.winnerId === id) out += '<span title="مكافأة القلب">❤️</span>';
+    if (round.heartTransfer && round.heartTransfer.targetId === id) out += '<span class="hit">❤️ <bdi dir="ltr">−5</bdi></span>';
+    return out;
+  }
+
+  function history(match) {
+    const saved = state.rounds.filter((r) => r.completed);
+    if (!saved.length) {
+      return '<section class="history empty"><h2>الجولات</h2><p>ستظهر هنا نتيجة كل جولة بعد حفظها.</p></section>';
+    }
+    const rows = saved.map((round, i) => {
+      const counted = i < match.counted;
+      const cells = IDS.map((id) => {
+        const delta = R.roundDelta(round, id);
+        const low = counted && R.isBelowMinimum(round, id, match.before[i]);
+        return `<td><span class="delta ${tone(delta)}">${signed(delta)}</span>
+          <span class="running">${counted ? match.after[i][id] : ''}</span>
+          <span class="marks">${marks(round, id)}${low ? '<span title="الطلب أقل من الحد الإجباري">⚠️</span>' : ''}</span></td>`;
+      }).join('');
+      const label = counted
+        ? `<button data-act="open-round" data-index="${i}" aria-label="تعديل الجولة ${i + 1}">${i + 1}</button>`
+        : `<span>${i + 1}</span>`;
+      return `<tr class="${counted ? '' : 'uncounted'}" ${counted ? `data-act="open-round" data-index="${i}"` : ''}><th scope="row">${label}</th>${cells}</tr>`;
+    }).reverse().join('');
+    const extra = saved.length > match.counted
+      ? '<p class="note">الجولات الباهتة محفوظة، لكنها لا تُحسب لأن المباراة انتهت قبلها.</p>' : '';
+    return `<section class="history">
+      <h2>الجولات</h2>
+      <p>نقاط كل جولة وتحتها المجموع. اضغط على جولة لتعديلها.</p>
+      <table>
+        <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${name(id)}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><th scope="row">Σ<span class="sr"> المجموع</span></th>${match.totals.map((t) => `<td>${t}</td>`).join('')}</tr></tfoot>
+      </table>${extra}
+    </section>`;
+  }
+
+  function rulesHint() {
+    return `<details class="rules"><summary>ملخص القواعد</summary><ul>
+      <li>طلب 0: ${signed(5)} إذا لم يأخذ أي أكلة، و${signed(-5)} إذا أخذ.</li>
+      <li>طلب 2 إلى 5: يكسب طلبه أو يخسره.</li>
+      <li>طلب 7 أو أكثر: يكسب ضعف طلبه، أو يخسر الطلب بدون مضاعفة.</li>
+      <li>طلب 1 وطلب 6 ممنوعان.</li>
+      <li>أقل طلب إجباري: 3 من 17 نقطة، و4 من 22، و5 من 27.</li>
+      <li>💀 تخصم 5. و❤️ تعطي 5 للاعب وتخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
+      <li>المجموع لا ينزل تحت الصفر.</li>
+      <li>من يصل إلى 31 أولًا يفوز. عند التعادل على القمة تُلعب جولة إضافية.</li>
+    </ul></details>`;
+  }
+
+  /* ---------- نافذة الجولة ---------- */
+
+  function openRound(index, view) {
+    const round = state.rounds[index];
+    const editing = round.completed;
+    sheet = {
+      index,
+      editing,
+      // الجولة المحفوظة تُعدّل على نسخة، ولا تتغير النقاط إلا بعد الحفظ.
+      draft: editing ? { ...structuredClone(round), playedBids: { ...round.bids } } : round,
+      dirty: false,
+      view: view || (editing || R.bidsReady(round, R.computeMatch(state.rounds).before[index]) ? 'tricks' : 'bids'),
+    };
+    renderSheet();
+    if (!roundModal.open) roundModal.showModal();
+    const body = roundModal.querySelector('.sheet-body');
+    if (body) body.scrollTop = 0;
+  }
+
+  function renderSheet() {
+    const match = R.computeMatch(state.rounds);
+    const { index, draft, view, editing } = sheet;
+    const totals = match.before[index];
+    const isBids = view === 'bids';
+    const last = lastReachable(match);
+    paint(roundModal, `
+      <header class="sheet-head">
+        <h2 id="roundTitle">الجولة ${draft.roundNumber}: ${isBids ? 'الطلبات' : 'الأكلات والنقاط'}</h2>
+        <button class="icon" data-act="close-round" data-key="close" aria-label="إغلاق">×</button>
+      </header>
+      <nav class="round-nav" aria-label="التنقل بين الجولات">
+        <button class="icon" data-act="go" data-step="-1" data-key="prev" aria-label="الجولة السابقة" ${index === 0 ? 'disabled' : ''}>→</button>
+        <span>الموزّع: <b>${name(draft.dealerId)}</b></span>
+        <button class="icon" data-act="go" data-step="1" data-key="next" aria-label="الجولة التالية" ${index >= last ? 'disabled' : ''}>←</button>
+      </nav>
+      <div class="sheet-body">${IDS.map((id) => (isBids ? bidRow(id, draft, totals) : trickRow(id, draft, totals))).join('')}</div>
+      <footer class="sheet-foot">${isBids ? bidsFooter(draft, totals) : tricksFooter(draft, totals, editing)}</footer>`);
+  }
+
+  function bidRow(id, round, totals) {
+    const min = R.minBid(totals[id]);
+    const bid = round.bids[id];
+    const low = R.isBelowMinimum(round, id, totals);
+    return `<section class="player">
+      <div class="player-head">
+        <h3>${name(id)}</h3>
+        <span class="hint ${min ? 'must' : ''}">${points(totals[id])}${min ? `: أقل طلب ${min}` : ''}</span>
+      </div>
+      <div class="bids" role="group" aria-label="طلب ${esc(state.players[id].name)}">
+        ${R.ALLOWED_BIDS.map((n) => `<button data-act="bid" data-id="${id}" data-n="${n}" data-key="bid-${id}-${n}"
+          aria-pressed="${bid === n}" ${R.isBidAllowed(n, totals[id]) ? '' : 'disabled'}>${n}</button>`).join('')}
+      </div>
+      ${low ? `<p class="warn">⚠️ الطلب ${bid} أقل من الحد الإجباري ${min}.</p>` : ''}
+    </section>`;
+  }
+
+  function bidsFooter(round, totals) {
+    const ready = R.bidsReady(round, totals);
+    const missing = IDS.filter((id) => round.bids[id] === null).map((id) => name(id));
+    const status = ready ? 'كل الطلبات مسجّلة'
+      : missing.length ? `بقي طلب: ${missing.join('، ')}` : 'صحّح الطلب الأقل من الحد الإجباري';
+    return `<p class="status ${ready ? 'good' : ''}"><span>${status}</span></p>
+      <button class="primary" data-act="to-tricks" data-key="main" ${ready ? '' : 'disabled'}>إدخال الأكلات</button>`;
+  }
+
+  function trickRow(id, round, totals) {
+    const bid = round.bids[id];
+    const tricks = round.tricks[id];
+    const delta = R.roundDelta(round, id);
+    const heart = round.heartTransfer;
+    const winner = !!heart && heart.winnerId === id;
+    const target = !!heart && heart.targetId === id;
+    const plain = esc(state.players[id].name);
+    return `<section class="player">
+      <div class="player-head">
+        <h3>${name(id)}</h3>
+        <button class="mod skull" data-act="skull" data-id="${id}" data-key="skull-${id}" aria-pressed="${round.penalties[id]}" aria-label="عقوبة −5 على ${plain}"><span>💀</span></button>
+        <button class="mod heart" data-act="heart" data-id="${id}" data-key="heart-${id}" aria-pressed="${winner}" aria-label="مكافأة القلب +5 لـ ${plain}"><span>❤️</span></button>
+        <output class="points ${tone(delta)}" aria-label="نقاط الجولة">${delta === null ? '؟' : signed(delta)}</output>
+      </div>
+      <div class="player-tricks">
+        <div class="pills">
+          <span class="pill">${bid === null ? 'بدون طلب' : `الطلب ${bid}`}${R.isBelowMinimum(round, id, totals) ? ' ⚠️' : ''}</span>
+          ${target ? '<span class="pill hit">❤️ <bdi dir="ltr">−5</bdi></span>' : ''}
+        </div>
+        <div class="stepper" role="group" aria-label="أكلات ${plain}">
+          <button data-act="trick" data-id="${id}" data-step="-1" data-key="dec-${id}" aria-label="أنقص" ${tricks === 0 ? 'disabled' : ''}>−</button>
+          <output>${tricks}</output>
+          <button data-act="trick" data-id="${id}" data-step="1" data-key="inc-${id}" aria-label="زد" ${tricks === 13 ? 'disabled' : ''}>+</button>
+          <button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>✅</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function tricksFooter(round, totals, editing) {
+    const total = R.trickTotal(round);
+    const check = R.checkRound(round, totals);
+    const gap = Math.abs(R.TRICKS_PER_ROUND - total);
+    const why = {
+      bids: 'أكمل الطلبات أولًا',
+      over: `زيادة ${gap}`,
+      under: `بقي ${gap}`,
+      'under-allowed': `أقل بـ ${gap}، والحفظ مسموح لوجود طلب 0`,
+    }[check.reason];
+    return `<p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
+        ${total === 13 ? '' : '⚠️ '}مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b>${why ? `<span>${why}</span>` : ''}</p>
+      <div class="foot-buttons">
+        <button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>
+        <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ والجولة التالية'}</button>
+      </div>`;
+  }
+
+  function changed() {
+    sheet.dirty = true;
+    if (!sheet.editing) save();
+    renderSheet();
+  }
+
+  /** ينفذ next مباشرة، أو بعد التأكيد إذا كان في الجولة المحفوظة تعديل لم يُحفظ. */
+  function leaveSheet(next) {
+    if (!sheet || !sheet.editing || !sheet.dirty) return next();
+    ask({
+      title: 'لم تحفظ التعديل',
+      body: `إذا خرجت الآن تبقى الجولة ${sheet.draft.roundNumber} كما كانت.`,
+      yes: 'اخرج بدون حفظ',
+      no: 'ارجع للتعديل',
+      onYes: next,
+    });
+  }
+
+  function closeSheet() {
+    leaveSheet(() => {
+      sheet = null;
+      roundModal.close();
+      render();
+    });
+  }
+
+  function saveRound() {
+    const { index, draft, editing } = sheet;
+    const totals = R.computeMatch(state.rounds).before[index];
+    if (!R.checkRound(draft, totals).ok) return;
+    const { playedBids, ...round } = draft;
+    state.rounds[index] = { ...round, completed: true };
+
+    const match = R.computeMatch(state.rounds);
+    if (!match.finished) ensureOpenRound();
+    save();
+    render();
+
+    if (editing || match.finished) {
+      sheet = null;
+      roundModal.close();
+      window.scrollTo(0, 0);
+      if (!match.finished) toast(`حُفظ تعديل الجولة ${index + 1}`);
+    } else {
+      openRound(index + 1);
+      if (match.tie) toast('تعادل على القمة: جولة إضافية');
+    }
+  }
+
+  function undo() {
+    const { counted } = R.computeMatch(state.rounds);
+    if (!counted) return;
+    const index = counted - 1;
+    // الجولات اللاحقة تبقى بياناتها، وتحتاج حفظًا من جديد.
+    state.rounds.slice(index).forEach((round) => {
+      if (round.completed) round.playedBids = { ...round.bids };
+      round.completed = false;
+    });
+    save();
+    render();
+    openRound(index, 'tricks');
+    toast(`أُعيد فتح الجولة ${index + 1}`);
+  }
+
+  /* ---------- القلب ---------- */
+
+  function toggleHeart(id) {
+    const heart = sheet.draft.heartTransfer;
+    if (heart && heart.winnerId === id) {
+      sheet.draft.heartTransfer = null;
+      changed();
+      return;
+    }
+    heartModal.innerHTML = `
+      <header class="sheet-head"><h2 id="heartTitle">مكافأة القلب (${signed(5)}) لـ ${name(id)}</h2>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button></header>
+      <p>اختر اللاعب الذي يأخذ ${signed(-5)} في هذه الجولة:</p>
+      <div class="choices">${IDS.filter((other) => other !== id).map((other) => `
+        <button data-act="heart-target" data-winner="${id}" data-id="${other}">${name(other)}<span>${signed(-5)}</span></button>`).join('')}</div>
+      <button class="secondary" data-act="dismiss">إلغاء</button>`;
+    heartModal.showModal();
+  }
+
+  /* ---------- التأكيد والأسماء ---------- */
+
+  let onConfirm = null;
+  function ask({ title, body, yes, no, onYes }) {
+    onConfirm = onYes;
+    confirmModal.innerHTML = `
+      <h2 id="confirmTitle">${title}</h2><p>${body}</p>
+      <div class="foot-buttons">
+        <button class="secondary" data-act="dismiss" autofocus>${no}</button>
+        <button class="danger" data-act="confirm-yes">${yes}</button>
+      </div>`;
+    confirmModal.showModal();
+  }
+
+  function newGame() {
+    ask({
+      title: 'هل تريد بدء مباراة جديدة؟',
+      body: 'ستُحذف نقاط المباراة الحالية.',
+      yes: 'ابدأ مباراة جديدة',
+      no: 'إلغاء',
+      onYes: () => {
+        lastNames = state.players.map((p) => p.name);
+        state = null;
+        save();
+        render();
+        window.scrollTo(0, 0);
+      },
+    });
+  }
+
+  function editNames() {
+    namesModal.innerHTML = `
+      <form data-form="names" novalidate>
+        <header class="sheet-head"><h2 id="namesTitle">أسماء اللاعبين</h2>
+          <button class="icon" type="button" data-act="dismiss" aria-label="إغلاق">×</button></header>
+        ${nameFields(state.players.map((p) => p.name), false)}
+        <p class="error" role="alert"></p>
+        <button class="primary" type="submit">حفظ الأسماء</button>
+      </form>`;
+    namesModal.showModal();
+  }
+
+  function readNames(form) {
+    const names = IDS.map((id) => form.elements[`name${id}`].value.trim() || `اللاعب ${id + 1}`);
+    if (new Set(names).size < 4) {
+      form.querySelector('.error').textContent = 'يوجد اسم مكرر. اكتب اسمًا مختلفًا لكل لاعب.';
+      return null;
+    }
+    return names;
+  }
+
+  /* ---------- الأحداث ---------- */
+
+  const actions = {
+    names: editNames,
+    'new-game': newGame,
+    undo,
+    'open-round': (d) => openRound(Number(d.index)),
+    'close-round': closeSheet,
+    go: (d) => {
+      const target = sheet.index + Number(d.step);
+      leaveSheet(() => openRound(target));
+    },
+    bid: (d) => {
+      sheet.draft.bids[d.id] = Number(d.n);
+      changed();
+    },
+    'to-tricks': () => showView('tricks'),
+    'to-bids': () => showView('bids'),
+    trick: (d) => {
+      const next = sheet.draft.tricks[d.id] + Number(d.step);
+      sheet.draft.tricks[d.id] = Math.max(0, Math.min(13, next));
+      changed();
+    },
+    fill: (d) => {
+      sheet.draft.tricks[d.id] = sheet.draft.bids[d.id];
+      changed();
+    },
+    skull: (d) => {
+      sheet.draft.penalties[d.id] = !sheet.draft.penalties[d.id];
+      changed();
+    },
+    heart: (d) => toggleHeart(Number(d.id)),
+    'heart-target': (d) => {
+      sheet.draft.heartTransfer = { winnerId: Number(d.winner), targetId: Number(d.id) };
+      heartModal.close();
+      changed();
+    },
+    'save-round': saveRound,
+    dismiss: (d, el) => el.closest('dialog').close(),
+    'confirm-yes': () => {
+      const run = onConfirm;
+      confirmModal.close();
+      if (run) run();
+    },
+  };
+
+  function showView(view) {
+    sheet.view = view;
+    renderSheet();
+    roundModal.querySelector('.sheet-body').scrollTop = 0;
+  }
+
+  document.addEventListener('click', (event) => {
+    // الضغط خارج النافذة يغلقها.
+    if (event.target instanceof HTMLDialogElement) {
+      const box = event.target.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) {
+        if (event.target === roundModal) closeSheet();
+        else event.target.close();
+      }
+      return;
+    }
+    const el = event.target.closest('[data-act]');
+    if (el && !el.disabled) actions[el.dataset.act](el.dataset, el);
+  });
+
+  roundModal.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeSheet();
+  });
+
+  document.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const names = readNames(form);
+    if (!names) return;
+    if (form.dataset.form === 'names') {
+      names.forEach((value, id) => { state.players[id].name = value; });
+      namesModal.close();
+    } else {
+      state = {
+        players: names.map((value, id) => ({ id, name: value })),
+        rounds: [R.createRound(1, Number(form.elements.dealer.value))],
+      };
+    }
+    save();
+    render();
+  });
+
+  if (state && !R.computeMatch(state.rounds).finished) ensureOpenRound();
+  render();
+})();

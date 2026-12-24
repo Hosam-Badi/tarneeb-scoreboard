@@ -1,0 +1,217 @@
+# Tarneeb Scoreboard — Full Functional & Technical Specification
+
+This specification documents the standalone, client-side Tarneeb scoreboard web application (HTML, CSS, and vanilla JavaScript with `localStorage` persistence). It covers all gameplay rules, scoring formulas, the zero-floor rule, player tracking, UI workflows, and edge-case behaviors required to build an equivalent scoreboard from scratch.
+
+---
+
+## 1. Match Structure & Players
+
+* **Player Count:** Fixed 4 players per match. Names are customizable during match setup and editable without losing match structure.
+* **Match Length:** No fixed number of rounds. Rounds continue until one player leads alone with a cumulative total of **31 points or higher** (see *Match End & Winner*).
+* **Dealer Rotation:** Tracks and displays the active dealer for each round (e.g., `Dealer: Player 4`), rotating sequentially across the 4 players each round.
+* **Tricks Per Round:** Standard 13-trick Tarneeb deck distribution (`Total Tricks Played: X / 13`). A warning indicator (`⚠️`) displays whenever the sum is not equal to 13, and saving is blocked as described in *Save Validation*.
+
+---
+
+## 2. Scoring Rules & Mathematical Formula
+
+### Base Bid vs. Tricks Calculation
+Each player's base round score is determined by their bid and the number of tricks they win in that round:
+
+| Bid Type | Condition | Base Score | Example |
+| :--- | :--- | :--- | :--- |
+| **Bid 0** | `tricks === 0` (Made) | $+5$ | Bid 0, took 0 tricks = $+5$ |
+| **Bid 0** | `tricks > 0` (Failed) | $-5$ | Bid 0, took 1 trick = $-5$ |
+| **General Bids (2–5)** | `tricks >= bid` (Made) | $+\text{bid}$ | Bid 4, took 4 tricks = $+4$ |
+| **General Bids (2–5)** | `tricks < bid` (Failed) | $-\text{bid}$ | Bid 4, took 3 tricks = $-4$ |
+| **High Bids (7–13)** | `tricks >= bid` (Made) | $+(\text{bid} \times 2)$ | Bid 7 made = $+14$; Bid 8 made = $+16$ |
+| **High Bids (7–13)** | `tricks < bid` (Failed) | $-\text{bid}$ | Bid 8, took 7 tricks = $-8$ (not doubled) |
+
+### Allowed Bids
+* Allowed bids: **0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13**.
+* **Bid 1 and Bid 6 are not allowed** for any player in any round.
+* There is no minimum for the combined bids of the 4 players.
+
+### Save Validation
+A round can be saved only when all 4 players have a bid and the trick total passes this check:
+
+| Situation | Trick Total Required to Save |
+| :--- | :--- |
+| No player bid 0 | Exactly 13 |
+| At least one player bid 0 | 13 or fewer (`⚠️` still shows below 13, but saving is allowed) |
+
+A total above 13 can never be saved.
+
+### Special Round Modifiers (Available Every Round & Stackable)
+Two custom table modifiers can be applied in any round and stack on top of the base score:
+
+1. **Skull Penalty (`💀` — $-5$ Points):**
+   * An independent boolean toggle (`hasPenalty: true/false`) per player per round.
+   * Multiple players can receive a skull penalty in the same round.
+   * Deducts $5$ points from the player's round score regardless of whether they made or failed their bid (used for table mistakes/fouls).
+2. **Heart Bonus Transfer (`❤️` — $+5$ / $-5$ Points):**
+   * Strictly **one transfer per round** (`heartTransfer: { winnerId, targetId }` or `null`).
+   * Pressing `❤️` on a player opens a pop-up listing the other 3 players and asks which player receives $-5$.
+   * Selecting a target awards $+5$ to the clicked player (`winnerId`) and $-5$ to the chosen player (`targetId`).
+   * **Replacement:** If another player already holds the `❤️` bonus in the current round, selecting a new player and target automatically replaces the previous transfer.
+   * **Toggle Off:** Clicking `❤️` on the player who already holds it immediately clears the transfer (`null`) without reopening the pop-up.
+   * **Cancel:** Clicking Cancel, the close (`×`) button, the backdrop, or `Escape` closes the pop-up with no state changes.
+
+### Final Round Score & Zero-Floor Rule
+For every player in a given round, the raw round delta is calculated first:
+
+$$\text{Round Delta} = \text{Base Score} - (\text{hasPenalty} \;?\; 5 : 0) + (\text{isHeartWinner} \;?\; 5 : 0) - (\text{isHeartTarget} \;?\; 5 : 0)$$
+
+**Zero-Floor Rule (No Negative Total Scores):**
+* A player's cumulative total score **cannot go below $0$**.
+* After each round, the player's new cumulative total is clamped at $0$:
+
+$$\text{New Total Score} = \max\left(0,\; \text{Previous Total Score} + \text{Round Delta}\right)$$
+
+* Because totals are recalculated sequentially from Round 1 to the latest completed round, if a past round is edited, all subsequent cumulative totals must be recalculated in order with the $\max(0, \dots)$ floor applied after each round.
+
+### Worked Scoring Examples
+* **Bid 0 at Zero Points:** Player has $0$ pts and bids 0. If they win 0 tricks, the new total is $0 + 5 = 5$. If they win any trick, the new total is $\max(0, 0 - 5) = 0$.
+* **Heart Target at Zero Points:** A player with $0$ pts can be chosen as the `❤️` target. The $-5$ applies to their round delta and the zero floor still holds, while the winner receives the full $+5$.
+* **Zero-Floor Example 1 (Start of Match):** Player has $0$ pts, bids 2, wins 2 tricks ($+2$), and gets a `💀` penalty ($-5$). Round delta is $-3$. New total score is $\max(0, 0 - 3) = 0$.
+* **Zero-Floor Example 2 (Mid-Match Drop):** Player has $6$ pts, bids 8, wins 7 tricks ($-8$), and gets a `💀` penalty ($-5$). Round delta is $-13$. New total score is $\max(0, 6 - 13) = 0$.
+* **Normal Deduction Above Zero:** Player has $20$ pts, bids 8, wins 7 tricks ($-8$), and gets a `💀` penalty ($-5$). Round delta is $-13$. New total score is $\max(0, 20 - 13) = 7$.
+* **High Bid Made + Penalty:** Player has $10$ pts, bids 8, wins 8 tricks ($+16$), and gets a `💀` penalty ($-5$). Round delta is $+11$. New total score is $10 + 11 = 21$.
+
+### King Status (`👑`)
+* Any player whose cumulative total score reaches **17 points or higher** ($\text{totalScore} \ge 17$) automatically earns the **👑 King** status badge in the live standings.
+* Multiple players can hold King status at the same time. If a player's score drops below 17 in a later round, the badge is removed dynamically.
+
+### Mandatory Minimum Bid
+A player's cumulative total score **at the start of a round** (before that round is scored) sets the lowest bid they may make in that round:
+
+| Total Score at Start of Round | Minimum Bid | Allowed Bids |
+| :--- | :--- | :--- |
+| 0–16 | None | All allowed bids |
+| 17–21 | **3** | 3, 4, 5, 7–13 |
+| 22–26 | **4** | 4, 5, 7–13 |
+| 27 or higher (including tie-break rounds) | **5** | 5, 7–13 |
+
+* **Bid 0 is not allowed** once a player reaches 17 points, because it is below the minimum.
+* The minimum applies to each player separately and is recalculated every round. If a player's total drops below a threshold, their minimum drops with it.
+* The minimum affects only which bids are allowed. Scoring formulas are unchanged.
+* **Edited past rounds:** If editing an earlier round raises a player's total so that a bid already saved in a later round falls below the new minimum, the saved bid is kept and scored as played. The app shows a warning (`⚠️`) on that bid and does not force a correction.
+
+### Match End & Winner
+* The match ends after the first saved round in which the highest cumulative total is **31 points or higher** and is held by one player only. The check runs after the whole round is scored, including `💀` and `❤️`.
+* The player with the highest total wins. If several players reach 31 in the same round, the highest total among them wins.
+* **Tie-break:** If two or more players share the highest total at 31 or above (e.g. 33 and 33), the match does not end. All 4 players play an extra round with the normal rules, and this repeats until one player leads alone with 31 or more.
+* When the match ends, the app announces the winner and offers `New Game`. No further round can be started.
+* Match end is recalculated after an edit or an undo. If the end condition no longer holds, the match continues. If an edit makes a player reach 31 in an earlier round, the match ends at that round, and later saved rounds are kept but not counted.
+* **Example:** A player starts Round 8 with $23$ pts, so they must bid 4 or more. If they fail a bid of 4 ($-4$), they start Round 9 with $19$ pts and must bid 3 or more.
+
+---
+
+## 3. UI Architecture & User Flows
+
+The interface is mobile-first (tested down to `375px` viewport width with zero horizontal overflow) and consists of four core components. The whole interface is in Arabic and laid out right-to-left (see *E. Arabic Interface*).
+
+### A. Vertical Live Standings
+* Displays all 4 players ranked by cumulative score in a **vertical list** (`display: flex; flex-direction: column; gap: 8px;`) rather than a horizontal grid so that multiple `👑 King` badges never push the 4th player off-screen.
+* Each row is a horizontal flex line (`justify-content: space-between; align-items: center`):
+  * **Start side (right in RTL):** Rank badge (`1st`, `2nd`, `3rd`, `4th`), player name (with `text-overflow: ellipsis` for long names), and the `👑 King` badge (`flex-shrink: 0`) when score $\ge 17$.
+  * **End side (left in RTL):** Current cumulative total score (never below $0$).
+
+### B. Scorecard Matrix (Round History Table)
+* Responsive table listing all played rounds and all 4 players. Rows are added as rounds are played.
+* Each cell displays the player's round result (or running total), with subtle inline markers (`💀`, `❤️`, or `❤️ -5`) when modifiers were applied.
+* Displays cumulative totals (floored at $0$) at the bottom or alongside standings.
+* Selecting any previously saved round reopens it in the **Tricks & Scoring** modal with all saved bids, tricks, `💀` states, and `❤️` transfers restored for editing.
+
+### C. Tricks & Scoring Modal
+* **Header:** `Round X Tricks & Scoring` title and close (`×`) button.
+* **Round Navigation Bar:** Previous (`←`) and Next (`→`) round buttons flanking `Round X` and `Dealer: [Name]`.
+* **Tricks Counter Bar:** `Total Tricks Played: X / 13` pill with a warning icon (`⚠️`) whenever `X !== 13`.
+* **Player Rows (4 rows):**
+  * **Player Column (right side in RTL):** Player name with two compact icon buttons directly beside it—`💀` (Skull Penalty) and `❤️` (Heart Bonus). Underneath sits the player's bid pill (`No Bid` or `Bid X`) and, if applicable, a `❤️ -5` target badge.
+    * Active `💀` state: red border and subtle glow (`#ff4d4f`).
+    * Active `❤️` state: rose-red border and glow (`#ff4d6d`).
+  * **Center Controls:** Decrement (`-`) button, numeric trick counter (`0`–`13`), Increment (`+`) button, and a **Quick-Fill Checkmark (`✅`)** button that instantly sets the player's tricks equal to their bid.
+  * **Points Column (left side in RTL):** Live projected `Points` badge for that round, recalculating immediately on any trick, `💀`, or `❤️` change.
+* **Rules Hint Footer:** Compact reference line summarizing `Bid 0 = ±5`, `Bids 2–5 = ±Bid`, `Bids ≥ 7 = +Double Bid (if made) | -Bid (if failed)`, `Bids 1 and 6 not allowed`, `Minimum Total Score = 0`, `Match ends at 31`, and `Minimum Bid: 17+ pts = 3, 22+ pts = 4, 27+ pts = 5`.
+* **Action Buttons:** `Edit Bids` (opens the bid entry view for the active round, where bids 1 and 6 and bids below a player's mandatory minimum cannot be selected) and `Save & Next Round →` (commits round scores, updates matrix & standings, and advances to the next round, or ends the match). `Save & Next Round` is disabled while *Save Validation* fails.
+* **Minimum Bid Hint:** In the bid entry view, a player with 17 points or more has a hint beside their name showing their total and minimum bid, e.g. `22 نقطة: أقل طلب 4`.
+
+### D. Heart Transfer Selection Pop-Up (`#modalHeartTransfer`)
+* Rendered as a **direct child of `<body>`** with a higher `z-index` (e.g., `10050`) so it always stacks cleanly above the Tricks & Scoring modal.
+* Content:
+  * **Title:** `Heart Bonus (+5) for [Player Name]`
+  * **Prompt:** `Choose which player receives -5 points this round:`
+  * **Options:** 3 buttons showing the other 3 players' names (`-5 pts`), plus a `Cancel` button.
+
+### E. Arabic Interface
+* Set `<html lang="ar" dir="rtl">`. All labels, buttons, messages, and hints are in Arabic. English labels elsewhere in this document are references only.
+* Use logical CSS properties (`margin-inline-start`, `inset-inline-end`) and mirror the round navigation arrows: Previous points right (`→`), Next points left (`←`).
+* Wrap signed scores such as `+5` and `-5` in `<bdi dir="ltr">` so the sign stays in front of the number. Wrap player names in `<bdi>`.
+
+| Reference Label | Arabic Text |
+| :--- | :--- |
+| Round X Tricks & Scoring | الجولة X: الأكلات والنقاط |
+| Dealer: [Name] | الموزّع: [الاسم] |
+| Total Tricks Played: X / 13 | مجموع الأكلات: X / 13 |
+| No Bid / Bid X | بدون طلب / الطلب X |
+| Points | النقاط |
+| King | الملك |
+| Edit Bids | تعديل الطلبات |
+| Save & Next Round | حفظ والجولة التالية |
+| Undo Last Round | تراجع عن آخر جولة |
+| New Game | مباراة جديدة |
+| Cancel | إلغاء |
+| Heart Bonus (+5) for [Player Name] | مكافأة القلب (+5) لـ [الاسم] |
+| Choose which player receives -5 points this round: | اختر اللاعب الذي يأخذ -5 في هذه الجولة: |
+| [Player Name] wins the match | فاز [الاسم] بالمباراة |
+
+### F. Undo & New Game Confirmation
+* **Undo Last Round:** Removes the most recently saved round from the totals and reopens it with its bids, tricks, `💀`, and `❤️` intact, so it can be corrected and saved again. Pressing it again undoes the round before it. The button is disabled when no round is saved.
+* **New Game Confirmation:** `New Game` first asks `هل تريد بدء مباراة جديدة؟ ستُحذف نقاط المباراة الحالية.` Data is cleared only after the user confirms. Cancelling changes nothing.
+
+---
+
+## 4. State Schema & Persistence (`localStorage`)
+
+All match data persists locally in the browser via `localStorage` so refreshing or closing the tab never loses an active game:
+
+```json
+{
+  "players": [
+    { "id": 0, "name": "Player 1" },
+    { "id": 1, "name": "Player 2" },
+    { "id": 2, "name": "Player 3" },
+    { "id": 3, "name": "Player 4" }
+  ],
+  "currentRound": 1,
+  "rounds": [
+    {
+      "roundNumber": 1,
+      "dealerId": 0,
+      "completed": false,
+      "bids": { "0": 2, "1": 4, "2": 0, "3": 7 },
+      "tricks": { "0": 2, "1": 4, "2": 0, "3": 7 },
+      "penalties": { "0": true, "1": false, "2": false, "3": false },
+      "heartTransfer": { "winnerId": 1, "targetId": 2 }
+    }
+  ]
+}
+```
+
+### Key Engineering Requirements
+* **Sequential Total Calculation with Zero-Floor:** Always compute cumulative player scores by iterating through completed rounds in order (`Round 1` $\rightarrow$ `Round N`) and clamping each step with `total = Math.max(0, total + roundDelta)`.
+* **Minimum Bid Validation:** Derive each player's minimum bid from their computed total before the active round (`total >= 27 ? 5 : total >= 22 ? 4 : total >= 17 ? 3 : 0`, where `0` means no minimum). Do not store it in `localStorage`.
+* **Match End:** Derive the finished state and the winner from the computed totals. Do not store them in `localStorage`.
+* **Defensive State Hydration:** When loading from `localStorage`, default missing `penalties` flags to `false` and missing `heartTransfer` fields to `null` to prevent crashes from older saved sessions.
+* **Clean Round Resets:** Reset all `penalties` to `false` and `heartTransfer` to `null` when advancing to a fresh round, clearing current round scores, or starting a New Game.
+* **Mobile Touch & Event Handling:** Bind click handlers cleanly (handling clicks on inner emoji/text nodes without `pointer-events` or `e.target` mismatches).
+* **Cache-Busting:** Append version query strings (e.g., `?v=1.0`) to `<link>` CSS and `<script>` JS tags in HTML so mobile browsers pull fresh assets after deployments.
+
+---
+
+## 5. Reference Visual Themes (Optional for Redesign)
+
+The existing scoreboards use two dark-mode themes that can either be matched or replaced with a new palette:
+* **Midnight Royale (Private):** Deep navy/slate backgrounds, gold accent borders, champagne highlights.
+* **Graphite & Electric Blue (Public):** Charcoal/graphite surfaces with electric blue primary actions and accents.

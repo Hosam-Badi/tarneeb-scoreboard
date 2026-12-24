@@ -1,0 +1,153 @@
+/* قواعد الحساب فقط، بدون أي تعامل مع الواجهة. تعمل في المتصفح وفي Node (للاختبارات). */
+(function (root) {
+  'use strict';
+
+  const IDS = [0, 1, 2, 3];
+  const ALLOWED_BIDS = [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13];
+  const TRICKS_PER_ROUND = 13;
+  const KING_AT = 17;
+  const WIN_AT = 31;
+
+  /** أقل طلب مسموح حسب مجموع اللاعب في بداية الجولة. */
+  function minBid(total) {
+    if (total >= 27) return 5;
+    if (total >= 22) return 4;
+    if (total >= 17) return 3;
+    return 0;
+  }
+
+  function isBidAllowed(bid, total) {
+    return ALLOWED_BIDS.includes(bid) && bid >= minBid(total);
+  }
+
+  function baseScore(bid, tricks) {
+    if (bid === 0) return tricks === 0 ? 5 : -5;
+    if (tricks < bid) return -bid;
+    return bid >= 7 ? bid * 2 : bid;
+  }
+
+  /** نقاط اللاعب في الجولة، أو null إذا لم يطلب بعد. */
+  function roundDelta(round, id) {
+    const bid = round.bids[id];
+    if (bid === null) return null;
+    let score = baseScore(bid, round.tricks[id]);
+    if (round.penalties[id]) score -= 5;
+    if (round.heartTransfer) {
+      if (round.heartTransfer.winnerId === id) score += 5;
+      if (round.heartTransfer.targetId === id) score -= 5;
+    }
+    return score;
+  }
+
+  function trickTotal(round) {
+    return IDS.reduce((sum, id) => sum + round.tricks[id], 0);
+  }
+
+  function createRound(roundNumber, dealerId) {
+    return {
+      roundNumber,
+      dealerId,
+      completed: false,
+      bids: { 0: null, 1: null, 2: null, 3: null },
+      tricks: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      penalties: { 0: false, 1: false, 2: false, 3: false },
+      heartTransfer: null,
+    };
+  }
+
+  /**
+   * يحسب المباراة من الجولة الأولى بالترتيب.
+   * before[i]: المجاميع قبل الجولة i، و after[i]: المجاميع بعدها.
+   * counted: عدد الجولات المحسوبة. أي جولة محفوظة بعد نهاية المباراة لا تُحسب.
+   */
+  function computeMatch(rounds) {
+    let totals = [0, 0, 0, 0];
+    const before = [totals];
+    const after = [];
+    let winnerId = null;
+    let tie = false;
+
+    for (const round of rounds) {
+      if (!round.completed) break;
+      const start = totals;
+      totals = IDS.map((id) => Math.max(0, start[id] + (roundDelta(round, id) || 0)));
+      after.push(totals);
+      before.push(totals);
+
+      const top = Math.max(...totals);
+      const leaders = IDS.filter((id) => totals[id] === top);
+      tie = top >= WIN_AT && leaders.length > 1;
+      if (top >= WIN_AT && leaders.length === 1) {
+        winnerId = leaders[0];
+        break;
+      }
+    }
+    return { before, after, totals, counted: after.length, winnerId, tie, finished: winnerId !== null };
+  }
+
+  /** الطلب الذي لُعب فعلًا يبقى مقبولًا حتى لو صار أقل من الحد بعد تعديل جولة سابقة. */
+  function wasPlayed(round, id) {
+    return !!round.playedBids && round.playedBids[id] === round.bids[id];
+  }
+
+  function isBelowMinimum(round, id, totals) {
+    return round.bids[id] !== null && round.bids[id] < minBid(totals[id]);
+  }
+
+  function bidsReady(round, totals) {
+    return IDS.every((id) =>
+      round.bids[id] !== null && (isBidAllowed(round.bids[id], totals[id]) || wasPlayed(round, id)));
+  }
+
+  /** يرجع { ok, reason } حيث reason: bids | over | under | under-allowed | null */
+  function checkRound(round, totals) {
+    if (!bidsReady(round, totals)) return { ok: false, reason: 'bids' };
+    const total = trickTotal(round);
+    if (total > TRICKS_PER_ROUND) return { ok: false, reason: 'over' };
+    if (total < TRICKS_PER_ROUND) {
+      const hasZeroBid = IDS.some((id) => round.bids[id] === 0);
+      return hasZeroBid ? { ok: true, reason: 'under-allowed' } : { ok: false, reason: 'under' };
+    }
+    return { ok: true, reason: null };
+  }
+
+  /** يصلح البيانات القديمة أو الناقصة. يرجع null إذا كانت غير صالحة. */
+  function hydrate(raw) {
+    if (!raw || !Array.isArray(raw.players) || raw.players.length !== 4 || !Array.isArray(raw.rounds)) return null;
+    const int = (v, max, fallback) => (Number.isInteger(v) && v >= 0 && v <= max ? v : fallback);
+    const players = IDS.map((id) => {
+      const name = raw.players[id] && raw.players[id].name;
+      return { id, name: typeof name === 'string' && name.trim() ? name.trim() : `اللاعب ${id + 1}` };
+    });
+    const firstDealer = int(raw.rounds[0] && raw.rounds[0].dealerId, 3, 0);
+    let open = false;
+    const rounds = raw.rounds.map((source, index) => {
+      const r = source || {};
+      const round = createRound(index + 1, (firstDealer + index) % 4);
+      for (const id of IDS) {
+        const bid = r.bids ? r.bids[id] : null;
+        round.bids[id] = ALLOWED_BIDS.includes(bid) ? bid : null;
+        round.tricks[id] = int(r.tricks && r.tricks[id], 13, 0);
+        round.penalties[id] = !!(r.penalties && r.penalties[id] === true);
+      }
+      const h = r.heartTransfer;
+      if (h && IDS.includes(h.winnerId) && IDS.includes(h.targetId) && h.winnerId !== h.targetId) {
+        round.heartTransfer = { winnerId: h.winnerId, targetId: h.targetId };
+      }
+      if (r.playedBids) round.playedBids = { ...r.playedBids };
+      round.completed = !open && r.completed === true && IDS.every((id) => round.bids[id] !== null);
+      if (!round.completed) open = true;
+      return round;
+    });
+    if (!rounds.length) rounds.push(createRound(1, firstDealer));
+    return { players, rounds };
+  }
+
+  const api = {
+    IDS, ALLOWED_BIDS, TRICKS_PER_ROUND, KING_AT, WIN_AT,
+    minBid, isBidAllowed, baseScore, roundDelta, trickTotal, createRound,
+    computeMatch, isBelowMinimum, bidsReady, checkRound, hydrate,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Rules = api;
+})(typeof window !== 'undefined' ? window : globalThis);
