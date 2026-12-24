@@ -9,7 +9,7 @@ This specification documents the standalone, client-side Tarneeb scoreboard web 
 * **Player Count:** Fixed 4 players per match. Names are customizable during match setup and editable without losing match structure.
 * **Match Length:** No fixed number of rounds. Rounds continue until one player leads alone with a cumulative total of **31 points or higher** (see *Match End & Winner*).
 * **Dealer Rotation:** Tracks and displays the active dealer for each round (e.g., `Dealer: Player 4`), rotating sequentially across the 4 players each round.
-* **Tricks Per Round:** Standard 13-trick Tarneeb deck distribution (`Total Tricks Played: X / 13`). A warning indicator (`⚠️`) displays whenever the sum is not equal to 13, as a reminder only. It never blocks saving (see *Save Validation*).
+* **Tricks Per Round:** Standard 13-trick Tarneeb deck distribution (`Total Tricks Played: X / 13`). A warning indicator (`⚠️`) displays whenever the sum is not equal to 13, and saving may ask for confirmation (see *Save Validation*).
 
 ---
 
@@ -33,7 +33,10 @@ Each player's base round score is determined by their bid and the number of tric
 * There is no minimum for the combined bids of the 4 players.
 
 ### Save Validation
-A round can be saved once all 4 players have a valid bid. The trick total does **not** have to equal 13: any other total shows the `⚠️` indicator as a reminder only and never blocks saving.
+A round can be saved once all 4 players have a valid bid. The trick total does **not** have to equal 13: any other total shows the `⚠️` indicator but can still be saved.
+
+* **Save Confirmation:** If the trick total is not 13 and **no player bid 0**, saving first asks `مجموع الأكلات X من 13، هل تحفظ؟`. The round is saved only after confirming, and going back keeps all entries.
+* If at least one player bid 0, the round is saved directly with no confirmation.
 
 ### Special Round Modifiers (Available Every Round & Stackable)
 Two custom table modifiers can be applied in any round and stack on top of the base score:

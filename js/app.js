@@ -395,10 +395,24 @@
     });
   }
 
-  function saveRound() {
+  function requestSave() {
+    const { index, draft } = sheet;
+    if (!R.checkRound(draft, R.computeMatch(state.rounds).before[index]).ok) return;
+    if (!R.needsSaveConfirm(draft)) {
+      commitRound();
+      return;
+    }
+    ask({
+      title: `مجموع الأكلات ${R.trickTotal(draft)} من ${R.TRICKS_PER_ROUND}، هل تحفظ؟`,
+      body: 'تأكد من إدخال أكلات كل اللاعبين.',
+      yes: 'احفظ كما هي',
+      no: 'ارجع للتعديل',
+      onYes: commitRound,
+    });
+  }
+
+  function commitRound() {
     const { index, draft, editing } = sheet;
-    const totals = R.computeMatch(state.rounds).before[index];
-    if (!R.checkRound(draft, totals).ok) return;
     const { playedBids, ...round } = draft;
     state.rounds[index] = { ...round, completed: true };
 
@@ -573,7 +587,7 @@
       heartModal.close();
       changed();
     },
-    'save-round': saveRound,
+    'save-round': requestSave,
     standings: showStandings,
     'next-round': (d) => {
       standingsModal.close();

@@ -120,6 +120,11 @@
     return { ok: true, reason: null };
   }
 
+  /** يُطلب التأكيد قبل الحفظ إذا لم يكن مجموع الأكلات 13، إلا إذا طلب أحد اللاعبين 0. */
+  function needsSaveConfirm(round) {
+    return trickTotal(round) !== TRICKS_PER_ROUND && !IDS.some((id) => round.bids[id] === 0);
+  }
+
   /** يصلح البيانات القديمة أو الناقصة. يرجع null إذا كانت غير صالحة. */
   function hydrate(raw) {
     if (!raw || !Array.isArray(raw.players) || raw.players.length !== 4 || !Array.isArray(raw.rounds)) return null;
@@ -155,7 +160,7 @@
   const api = {
     IDS, ALLOWED_BIDS, TRICKS_PER_ROUND, KING_AT, WIN_AT,
     minBid, isBidAllowed, baseScore, roundDelta, kingStatus, trickTotal, createRound,
-    computeMatch, isBelowMinimum, bidsReady, checkRound, hydrate,
+    computeMatch, isBelowMinimum, bidsReady, checkRound, needsSaveConfirm, hydrate,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;
