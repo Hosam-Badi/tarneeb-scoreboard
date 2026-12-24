@@ -325,6 +325,7 @@
     const winner = !!heart && heart.winnerId === id;
     const target = !!heart && heart.targetId === id;
     const plain = esc(state.players[id].name);
+    const picking = sheet.picker === id;
     return `<section class="player">
       <div class="player-head">
         <h3>${name(id)}</h3>
@@ -339,11 +340,14 @@
         </div>
         <div class="stepper" role="group" aria-label="أكلات ${plain}">
           <button data-act="trick" data-id="${id}" data-step="-1" data-key="dec-${id}" aria-label="أنقص" ${tricks === 0 ? 'disabled' : ''}>−</button>
-          <output>${tricks}</output>
+          <button class="count" data-act="pick" data-id="${id}" data-key="count-${id}" aria-expanded="${picking}" aria-label="${tricks} أكلة، اضغط للاختيار">${tricks}</button>
           <button data-act="trick" data-id="${id}" data-step="1" data-key="inc-${id}" aria-label="زد" ${tricks === 13 ? 'disabled' : ''}>+</button>
           <button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>✅</button>
         </div>
       </div>
+      ${picking ? `<div class="picker" role="group" aria-label="اختر عدد أكلات ${plain}">
+        ${Array.from({ length: R.TRICKS_PER_ROUND + 1 }, (_, n) => `<button data-act="set-tricks" data-id="${id}" data-n="${n}" data-key="pick-${id}-${n}" aria-pressed="${n === tricks}">${n}</button>`).join('')}
+      </div>` : ''}
     </section>`;
   }
 
@@ -366,6 +370,7 @@
 
   function changed() {
     sheet.dirty = true;
+    sheet.picker = null;
     if (!sheet.editing) save();
     renderSheet();
   }
@@ -542,6 +547,18 @@
       sheet.draft.tricks[d.id] = Math.max(0, Math.min(13, next));
       changed();
     },
+    pick: (d) => {
+      const id = Number(d.id);
+      sheet.picker = sheet.picker === id ? null : id;
+      renderSheet();
+      const picker = roundModal.querySelector('.picker');
+      if (picker) picker.scrollIntoView({ block: 'nearest' });
+    },
+    'set-tricks': (d) => {
+      sheet.draft.tricks[d.id] = Number(d.n);
+      changed();
+      roundModal.querySelector(`[data-key="count-${d.id}"]`).focus({ preventScroll: true });
+    },
     fill: (d) => {
       sheet.draft.tricks[d.id] = sheet.draft.bids[d.id];
       changed();
@@ -572,6 +589,7 @@
 
   function showView(view) {
     sheet.view = view;
+    sheet.picker = null;
     renderSheet();
     roundModal.querySelector('.sheet-body').scrollTop = 0;
   }
@@ -593,7 +611,10 @@
 
   roundModal.addEventListener('cancel', (event) => {
     event.preventDefault();
-    closeSheet();
+    if (sheet && Number.isInteger(sheet.picker)) {
+      sheet.picker = null;
+      renderSheet();
+    } else closeSheet();
   });
 
   document.addEventListener('submit', (event) => {

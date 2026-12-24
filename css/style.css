@@ -225,7 +225,11 @@ dialog::backdrop { background: rgb(4 24 19 / .6); }
 .stepper button { inline-size: 48px; block-size: 44px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 1.375rem; font-weight: 700; line-height: 1; }
 .stepper button:disabled { opacity: .35; }
 .stepper button:active:not(:disabled) { background: var(--table); }
-.stepper output { inline-size: 36px; text-align: center; font-size: 1.375rem; font-weight: 800; }
+.stepper .count { border: 2px solid var(--felt); font-weight: 800; }
+.stepper .count[aria-expanded='true'] { background: var(--felt); color: var(--on-felt); }
+.picker { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-block-start: 8px; padding: 8px; border-radius: 10px; background: var(--table); scroll-margin-block: 8px; }
+.picker button { min-block-size: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 1.0625rem; font-weight: 700; }
+.picker button[aria-pressed='true'] { background: var(--felt); border-color: var(--felt); color: var(--on-felt); }
 .stepper .fill-bid { margin-inline-start: 4px; font-size: 1.125rem; }
 
 .popup { inline-size: min(400px, calc(100% - 32px)); padding: 16px; border-radius: 14px; }
