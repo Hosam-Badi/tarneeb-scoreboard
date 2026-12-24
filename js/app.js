@@ -51,6 +51,12 @@
     return `${n} ${n >= 3 && n <= 10 ? 'نقاط' : 'نقطة'}`;
   }
 
+  function tricksText(n) {
+    if (n === 1) return 'أكلة واحدة';
+    if (n === 2) return 'أكلتين';
+    return `${n} ${n <= 10 ? 'أكلات' : 'أكلة'}`;
+  }
+
   function roundsText(n) {
     if (n === 1) return 'جولة واحدة';
     if (n === 2) return 'جولتين';
@@ -412,11 +418,13 @@
       commitRound();
       return;
     }
+    const gap = R.trickTotal(draft) - R.TRICKS_PER_ROUND;
     ask({
-      title: `مجموع الأكلات ${R.trickTotal(draft)} من ${R.TRICKS_PER_ROUND}، هل تحفظ؟`,
-      body: 'تأكد من إدخال أكلات كل اللاعبين.',
-      yes: 'احفظ كما هي',
-      no: 'ارجع للتعديل',
+      title: gap < 0 ? 'مجموع الأكلات ناقص' : 'مجموع الأكلات زائد',
+      body: `سجّلت ${tricksText(R.trickTotal(draft))}، ويجب أن يكون المجموع ${R.TRICKS_PER_ROUND}. ${gap < 0 ? 'ينقص' : 'يزيد'} ${tricksText(Math.abs(gap))}.
+        <span class="tally">${IDS.map((id) => `<span>${name(id)} <b>${draft.tricks[id]}</b></span>`).join('')}</span>`,
+      yes: 'إكمال الحفظ',
+      no: 'رجوع',
       onYes: commitRound,
     });
   }

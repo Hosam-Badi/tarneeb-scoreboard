@@ -120,9 +120,11 @@
     return { ok: true, reason: null };
   }
 
-  /** يُطلب التأكيد قبل الحفظ إذا لم يكن مجموع الأكلات 13، إلا إذا طلب أحد اللاعبين 0. */
+  /** يُطلب التأكيد إذا زاد مجموع الأكلات عن 13، أو نقص عنها ولم يطلب أي لاعب 0. */
   function needsSaveConfirm(round) {
-    return trickTotal(round) !== TRICKS_PER_ROUND && !IDS.some((id) => round.bids[id] === 0);
+    const total = trickTotal(round);
+    if (total > TRICKS_PER_ROUND) return true;
+    return total < TRICKS_PER_ROUND && !IDS.some((id) => round.bids[id] === 0);
   }
 
   /** يصلح البيانات القديمة أو الناقصة. يرجع null إذا كانت غير صالحة. */

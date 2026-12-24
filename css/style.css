@@ -237,6 +237,8 @@ dialog::backdrop { background: rgb(4 24 19 / .6); }
 .popup .sheet-head .icon { margin: -8px; }
 .popup > .secondary, .popup form > .primary { inline-size: 100%; }
 .popup textarea { inline-size: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--table); color: inherit; font: inherit; resize: none; }
+.tally { display: grid; margin-block-start: 8px; padding: 8px 12px; border-radius: 10px; background: var(--table); }
+.tally span { display: flex; justify-content: space-between; gap: 12px; }
 .choices { display: grid; gap: 8px; }
 .choices button { display: flex; align-items: center; justify-content: space-between; min-block-size: 52px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: 1.0625rem; font-weight: 700; }
 .choices button:hover { border-color: var(--red); }

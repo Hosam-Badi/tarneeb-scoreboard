@@ -35,8 +35,14 @@ Each player's base round score is determined by their bid and the number of tric
 ### Save Validation
 A round can be saved once all 4 players have a valid bid. The trick total does **not** have to equal 13: any other total shows the `⚠️` indicator but can still be saved.
 
-* **Save Confirmation:** If the trick total is not 13 and **no player bid 0**, saving first asks `مجموع الأكلات X من 13، هل تحفظ؟`. The round is saved only after confirming, and going back keeps all entries.
-* If at least one player bid 0, the round is saved directly with no confirmation.
+| Trick Total | No player bid 0 | At least one player bid 0 |
+| :--- | :--- | :--- |
+| Below 13 | Alert before saving | Saved directly |
+| Exactly 13 | Saved directly | Saved directly |
+| Above 13 | Alert before saving | Alert before saving |
+
+* **Alert Content:** States whether the total is short or over, by how many tricks, and lists the tricks entered for each player.
+* **Alert Buttons:** `رجوع` returns to the round with all entries kept. `إكمال الحفظ` saves the round as entered.
 
 ### Special Round Modifiers (Available Every Round & Stackable)
 Two custom table modifiers can be applied in any round and stack on top of the base score:

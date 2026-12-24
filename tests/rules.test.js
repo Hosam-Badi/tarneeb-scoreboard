@@ -106,11 +106,12 @@ test('شروط حفظ الجولة', () => {
   assert.deepEqual(check([2, 4, 2, 5], [2, 4, 2, 5], [17, 0, 0, 0]), { ok: false, reason: 'bids' });
 });
 
-test('التأكيد قبل حفظ مجموع مختلف عن 13 إلا مع طلب 0', () => {
+test('التأكيد قبل حفظ مجموع زائد دائمًا، أو ناقص بدون طلب 0', () => {
   assert.equal(R.needsSaveConfirm(round([2, 4, 2, 5], [2, 4, 2, 5])), false);
   assert.equal(R.needsSaveConfirm(round([2, 4, 2, 5], [2, 4, 2, 1])), true);
   assert.equal(R.needsSaveConfirm(round([2, 4, 2, 5], [4, 4, 2, 5])), true);
   assert.equal(R.needsSaveConfirm(round([0, 4, 2, 5], [0, 4, 2, 1])), false);
+  assert.equal(R.needsSaveConfirm(round([0, 4, 2, 5], [3, 4, 2, 5])), true);
 });
 
 test('طلب لُعب فعلًا يبقى مقبولًا مع تحذير إذا ارتفع الحد', () => {
