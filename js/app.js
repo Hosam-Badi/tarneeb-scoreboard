@@ -11,6 +11,7 @@
   const standingsModal = $('modalStandings');
   const heartModal = $('modalHeartTransfer');
   const namesModal = $('modalNames');
+  const shareModal = $('modalShare');
   const confirmModal = $('modalConfirm');
 
   let state = load();
@@ -48,6 +49,18 @@
     if (n === 1) return 'نقطة واحدة';
     if (n === 2) return 'نقطتان';
     return `${n} ${n >= 3 && n <= 10 ? 'نقاط' : 'نقطة'}`;
+  }
+
+  function roundsText(n) {
+    if (n === 1) return 'جولة واحدة';
+    if (n === 2) return 'جولتين';
+    return `${n} ${n <= 10 ? 'جولات' : 'جولة'}`;
+  }
+
+  function ranking(totals) {
+    return [...IDS]
+      .sort((a, b) => totals[b] - totals[a] || a - b)
+      .map((id) => ({ id, total: totals[id], rank: 1 + IDS.filter((other) => totals[other] > totals[id]).length }));
   }
 
   /** أول جولة غير محفوظة. */
@@ -147,7 +160,7 @@
     const top = Math.max(...match.totals);
     if (match.finished) {
       return `<section class="banner win" role="status">
-        <h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${match.counted} ${match.counted >= 3 && match.counted <= 10 ? 'جولات' : 'جولة'}</p></section>`;
+        <h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${roundsText(match.counted)}</p></section>`;
     }
     if (match.tie) {
       return `<section class="banner" role="status"><h2>تعادل عند ${top}</h2><p>العبوا جولة إضافية حتى يتقدم لاعب واحد.</p></section>`;
@@ -157,11 +170,8 @@
 
   /** lastRound: إذا أُعطيت، تظهر نقاط هذه الجولة بجانب المجموع. */
   function standings(match, lastRound) {
-    const order = [...IDS].sort((a, b) => match.totals[b] - match.totals[a] || a - b);
     const { kingId, tied } = R.kingStatus(match.totals);
-    const rows = order.map((id) => {
-      const total = match.totals[id];
-      const rank = 1 + IDS.filter((other) => match.totals[other] > total).length;
+    const rows = ranking(match.totals).map(({ id, total, rank }) => {
       const king = id === kingId;
       return `<li class="lane ${king ? 'is-king' : ''}">
         <div class="lane-head">
@@ -184,7 +194,7 @@
   function primaryAction(match) {
     const undo = `<button class="secondary" data-act="undo" ${match.counted ? '' : 'disabled'}>تراجع عن آخر جولة</button>`;
     if (match.finished) {
-      return `<div class="actions"><button class="primary" data-act="new-game">مباراة جديدة</button>${undo}</div>`;
+      return `<div class="actions"><button class="primary" data-act="share">نسخ النتيجة</button><button class="secondary" data-act="new-game">مباراة جديدة</button>${undo}</div>`;
     }
     const index = openIndex();
     const round = state.rounds[index];
@@ -437,7 +447,7 @@
     const button = sheet
       ? '<button class="primary" data-act="dismiss" autofocus>ارجع إلى الجولة</button>'
       : match.finished
-        ? '<button class="primary" data-act="dismiss" autofocus>عرض كل الجولات</button>'
+        ? '<button class="primary" data-act="share" autofocus>نسخ النتيجة</button><button class="secondary" data-act="dismiss">عرض كل الجولات</button>'
         : `<button class="primary" data-act="next-round" data-index="${next}" autofocus>ابدأ الجولة ${next + 1}</button>`;
     standingsModal.innerHTML = `
       <header class="sheet-head">
@@ -466,6 +476,39 @@
     render();
     openRound(index, 'tricks');
     toast(`أُعيد فتح الجولة ${index + 1}`);
+  }
+
+  /* ---------- مشاركة النتيجة ---------- */
+
+  function resultText(match) {
+    // علامة الاتجاه في بداية كل سطر تبقي الترتيب صحيحًا مع الأسماء اللاتينية.
+    const player = (id) => `\u2068${state.players[id].name}\u2069`;
+    return [
+      `🏆 *فاز ${player(match.winnerId)} بمباراة الطرنيب*`,
+      `بعد ${roundsText(match.counted)}`,
+      '',
+      ...ranking(match.totals).map(({ id, total, rank }) =>
+        `${rank}. ${player(id)}: ${points(total)}${id === match.winnerId ? ' 👑' : ''}`),
+    ].map((line) => (line ? `\u200F${line}` : line)).join('\n');
+  }
+
+  async function shareResult() {
+    const match = R.computeMatch(state.rounds);
+    if (!match.finished) return;
+    const text = resultText(match);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('نُسخت النتيجة. الصقها في واتساب.');
+    } catch {
+      // إذا منع المتصفح النسخ يظهر النص محددًا لينسخه المستخدم.
+      shareModal.innerHTML = `
+        <header class="sheet-head"><h2 id="shareTitle">انسخ النتيجة</h2>
+          <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button></header>
+        <p>منع المتصفح النسخ التلقائي. اضغط مطولًا على النص وانسخه.</p>
+        <textarea readonly rows="7" aria-label="نص النتيجة">${esc(text)}</textarea>`;
+      shareModal.showModal();
+      shareModal.querySelector('textarea').select();
+    }
   }
 
   /* ---------- القلب ---------- */
@@ -589,6 +632,7 @@
     },
     'save-round': requestSave,
     standings: showStandings,
+    share: shareResult,
     'next-round': (d) => {
       standingsModal.close();
       openRound(Number(d.index));

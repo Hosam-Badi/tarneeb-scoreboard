@@ -175,7 +175,12 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 * Shows all 4 players in rank order with their cumulative total, their points in the last counted round, and the `👑` or `⚔️` badge.
 * After a save, its main button starts the next round. When opened from inside a round, it returns to that round. When the match ends, it announces the winner.
 
-### G. Undo & New Game Confirmation
+### G. Share Result
+* `نسخ النتيجة` appears only when the match has ended, on the final standings page and on the main page.
+* It copies the final result as plain text ready for WhatsApp: the winner, the number of rounds, and all 4 players in rank order with their totals. A short message confirms the copy.
+* If the browser blocks copying, the text is shown selected so it can be copied by hand.
+
+### H. Undo & New Game Confirmation
 * **Undo Last Round:** Removes the most recently saved round from the totals and reopens it with its bids, tricks, `💀`, and `❤️` intact, so it can be corrected and saved again. Pressing it again undoes the round before it. The button is disabled when no round is saved.
 * **New Game Confirmation:** `New Game` first asks `هل تريد بدء مباراة جديدة؟ ستُحذف نقاط المباراة الحالية.` Data is cleared only after the user confirms. Cancelling changes nothing.
 
