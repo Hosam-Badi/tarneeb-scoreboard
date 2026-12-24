@@ -345,9 +345,8 @@
     const gap = Math.abs(R.TRICKS_PER_ROUND - total);
     const why = {
       bids: 'أكمل الطلبات أولًا',
-      over: `زيادة ${gap}`,
-      under: `بقي ${gap}`,
-      'under-allowed': `أقل بـ ${gap}، والحفظ مسموح لوجود طلب 0`,
+      over: `أكثر بـ ${gap}`,
+      under: `أقل بـ ${gap}`,
     }[check.reason];
     return `<p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
         ${total === 13 ? '' : '⚠️ '}مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b>${why ? `<span>${why}</span>` : ''}</p>

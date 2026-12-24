@@ -99,15 +99,13 @@
       round.bids[id] !== null && (isBidAllowed(round.bids[id], totals[id]) || wasPlayed(round, id)));
   }
 
-  /** يرجع { ok, reason } حيث reason: bids | over | under | under-allowed | null */
+  /** يكفي أن تكتمل الطلبات. مجموع الأكلات المختلف عن 13 تنبيه فقط ولا يمنع الحفظ.
+   *  يرجع { ok, reason } حيث reason: bids | over | under | null */
   function checkRound(round, totals) {
     if (!bidsReady(round, totals)) return { ok: false, reason: 'bids' };
     const total = trickTotal(round);
-    if (total > TRICKS_PER_ROUND) return { ok: false, reason: 'over' };
-    if (total < TRICKS_PER_ROUND) {
-      const hasZeroBid = IDS.some((id) => round.bids[id] === 0);
-      return hasZeroBid ? { ok: true, reason: 'under-allowed' } : { ok: false, reason: 'under' };
-    }
+    if (total > TRICKS_PER_ROUND) return { ok: true, reason: 'over' };
+    if (total < TRICKS_PER_ROUND) return { ok: true, reason: 'under' };
     return { ok: true, reason: null };
   }
 

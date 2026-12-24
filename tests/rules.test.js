@@ -91,9 +91,9 @@ test('شروط حفظ الجولة', () => {
   const zero = [0, 0, 0, 0];
   const check = (b, t, totals = zero) => R.checkRound(round(b, t), totals);
   assert.deepEqual(check([2, 4, 2, 5], [2, 4, 2, 5]), { ok: true, reason: null });
-  assert.deepEqual(check([2, 4, 2, 5], [2, 4, 2, 4]), { ok: false, reason: 'under' });
-  assert.deepEqual(check([0, 4, 2, 5], [0, 4, 2, 5]), { ok: true, reason: 'under-allowed' });
-  assert.deepEqual(check([0, 4, 2, 5], [3, 4, 2, 5]), { ok: false, reason: 'over' });
+  assert.deepEqual(check([2, 4, 2, 5], [2, 4, 2, 4]), { ok: true, reason: 'under' });
+  assert.deepEqual(check([0, 4, 2, 5], [0, 4, 2, 5]), { ok: true, reason: 'under' });
+  assert.deepEqual(check([0, 4, 2, 5], [3, 4, 2, 5]), { ok: true, reason: 'over' });
   assert.deepEqual(check([null, 4, 2, 5], [2, 4, 2, 5]), { ok: false, reason: 'bids' });
   assert.deepEqual(check([2, 4, 2, 5], [2, 4, 2, 5], [17, 0, 0, 0]), { ok: false, reason: 'bids' });
 });
