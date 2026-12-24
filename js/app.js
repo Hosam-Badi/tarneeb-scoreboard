@@ -8,6 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const app = $('app');
   const roundModal = $('modalRound');
+  const standingsModal = $('modalStandings');
   const heartModal = $('modalHeartTransfer');
   const namesModal = $('modalNames');
   const confirmModal = $('modalConfirm');
@@ -154,7 +155,8 @@
     return '';
   }
 
-  function standings(match) {
+  /** lastRound: إذا أُعطيت، تظهر نقاط هذه الجولة بجانب المجموع. */
+  function standings(match, lastRound) {
     const order = [...IDS].sort((a, b) => match.totals[b] - match.totals[a] || a - b);
     const rows = order.map((id) => {
       const total = match.totals[id];
@@ -165,6 +167,7 @@
           <span class="rank" aria-label="المركز ${rank}">${rank}</span>
           <span class="lane-name">${name(id)}</span>
           ${king ? '<span class="king">👑 الملك</span>' : ''}
+          ${lastRound ? `<span class="lane-delta ${tone(R.roundDelta(lastRound, id))}" aria-label="نقاط الجولة">${signed(R.roundDelta(lastRound, id))}</span>` : ''}
           <strong class="lane-total" aria-label="${points(total)}">${total}</strong>
         </div>
         <div class="track" aria-hidden="true"><span class="fill" style="inline-size:${Math.min(100, (total / R.WIN_AT) * 100)}%"></span></div>
@@ -272,6 +275,7 @@
     paint(roundModal, `
       <header class="sheet-head">
         <h2 id="roundTitle">الجولة ${draft.roundNumber}: ${isBids ? 'الطلبات' : 'الأكلات والنقاط'}</h2>
+        <button class="show-standings" data-act="standings" data-key="standings">الترتيب</button>
         <button class="icon" data-act="close-round" data-key="close" aria-label="إغلاق">×</button>
       </header>
       <nav class="round-nav" aria-label="التنقل بين الجولات">
@@ -290,7 +294,8 @@
     return `<section class="player">
       <div class="player-head">
         <h3>${name(id)}</h3>
-        <span class="hint ${min ? 'must' : ''}">${points(totals[id])}${min ? `: أقل طلب ${min}` : ''}</span>
+        ${min ? `<span class="must">أقل طلب ${min}</span>` : ''}
+        <span class="bid-total" aria-label="المجموع: ${points(totals[id])}"><b>${totals[id]}</b> ${points(totals[id]).includes(' ') && totals[id] > 2 ? points(totals[id]).split(' ')[1] : 'نقطة'}</span>
       </div>
       <div class="bids" role="group" aria-label="طلب ${esc(state.players[id].name)}">
         ${R.ALLOWED_BIDS.map((n) => `<button data-act="bid" data-id="${id}" data-n="${n}" data-key="bid-${id}-${n}"
@@ -352,7 +357,7 @@
         ${total === 13 ? '' : '⚠️ '}مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b>${why ? `<span>${why}</span>` : ''}</p>
       <div class="foot-buttons">
         <button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>
-        <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ والجولة التالية'}</button>
+        <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ وعرض الترتيب'}</button>
       </div>`;
   }
 
@@ -394,15 +399,36 @@
     save();
     render();
 
-    if (editing || match.finished) {
-      sheet = null;
-      roundModal.close();
-      window.scrollTo(0, 0);
-      if (!match.finished) toast(`حُفظ تعديل الجولة ${index + 1}`);
-    } else {
-      openRound(index + 1);
-      if (match.tie) toast('تعادل على القمة: جولة إضافية');
-    }
+    sheet = null;
+    roundModal.close();
+    window.scrollTo(0, 0);
+    if (editing && !match.finished) toast(`حُفظ تعديل الجولة ${index + 1}`);
+    else showStandings();
+  }
+
+  /* ---------- صفحة الترتيب ---------- */
+
+  function showStandings() {
+    const match = R.computeMatch(state.rounds);
+    const { counted } = match;
+    const next = openIndex();
+    const button = sheet
+      ? '<button class="primary" data-act="dismiss" autofocus>ارجع إلى الجولة</button>'
+      : match.finished
+        ? '<button class="primary" data-act="dismiss" autofocus>عرض كل الجولات</button>'
+        : `<button class="primary" data-act="next-round" data-index="${next}" autofocus>ابدأ الجولة ${next + 1}</button>`;
+    standingsModal.innerHTML = `
+      <header class="sheet-head">
+        <h2 id="standingsTitle">${counted ? `الترتيب بعد الجولة ${counted}` : 'الترتيب'}</h2>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button>
+      </header>
+      <div class="sheet-body">
+        ${resultBanner(match)}
+        ${counted ? '' : '<p>لم تُحفظ أي جولة بعد.</p>'}
+        ${standings(match, counted ? state.rounds[counted - 1] : null)}
+      </div>
+      <footer class="sheet-foot">${button}</footer>`;
+    standingsModal.showModal();
   }
 
   function undo() {
@@ -528,6 +554,11 @@
       changed();
     },
     'save-round': saveRound,
+    standings: showStandings,
+    'next-round': (d) => {
+      standingsModal.close();
+      openRound(Number(d.index));
+    },
     dismiss: (d, el) => el.closest('dialog').close(),
     'confirm-yes': () => {
       const run = onConfirm;

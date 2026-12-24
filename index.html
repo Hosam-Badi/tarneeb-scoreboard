@@ -9,13 +9,16 @@
   <meta name="theme-color" content="#0d5c4b">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=1.1">
+  <link rel="stylesheet" href="css/style.css?v=1.2">
 </head>
 <body>
   <main id="app"></main>
 
   <!-- إدخال الطلبات والأكلات -->
   <dialog id="modalRound" class="sheet" aria-labelledby="roundTitle"></dialog>
+
+  <!-- الترتيب: يظهر بعد حفظ كل جولة، أو من زر الترتيب داخل الجولة -->
+  <dialog id="modalStandings" class="sheet score" aria-labelledby="standingsTitle"></dialog>
 
   <!-- اختيار من يأخذ -5. عنصر dialog يظهر دائمًا فوق النافذة السابقة. -->
   <dialog id="modalHeartTransfer" class="popup" aria-labelledby="heartTitle"></dialog>
@@ -26,7 +29,7 @@
   <div id="toast" role="status" aria-live="polite" popover="manual"></div>
   <noscript>يحتاج التطبيق إلى تفعيل JavaScript في المتصفح.</noscript>
 
-  <script src="js/rules.js?v=1.1"></script>
-  <script src="js/app.js?v=1.1"></script>
+  <script src="js/rules.js?v=1.2"></script>
+  <script src="js/app.js?v=1.2"></script>
 </body>
 </html>

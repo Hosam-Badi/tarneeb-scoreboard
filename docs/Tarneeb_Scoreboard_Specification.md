@@ -127,8 +127,10 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
   * **Center Controls:** Decrement (`-`) button, numeric trick counter (`0`–`13`), Increment (`+`) button, and a **Quick-Fill Checkmark (`✅`)** button that instantly sets the player's tricks equal to their bid.
   * **Points Column (left side in RTL):** Live projected `Points` badge for that round, recalculating immediately on any trick, `💀`, or `❤️` change.
 * **Rules Hint Footer:** Compact reference line summarizing `Bid 0 = ±5`, `Bids 2–5 = ±Bid`, `Bids ≥ 7 = +Double Bid (if made) | -Bid (if failed)`, `Bids 1 and 6 not allowed`, `Minimum Total Score = 0`, `Match ends at 31`, and `Minimum Bid: 17+ pts = 3, 22+ pts = 4, 27+ pts = 5`.
-* **Action Buttons:** `Edit Bids` (opens the bid entry view for the active round, where bids 1 and 6 and bids below a player's mandatory minimum cannot be selected) and `Save & Next Round →` (commits round scores, updates matrix & standings, and advances to the next round, or ends the match). `Save & Next Round` is disabled while *Save Validation* fails.
-* **Minimum Bid Hint:** In the bid entry view, a player with 17 points or more has a hint beside their name showing their total and minimum bid, e.g. `22 نقطة: أقل طلب 4`.
+* **Action Buttons:** `Edit Bids` (opens the bid entry view for the active round, where bids 1 and 6 and bids below a player's mandatory minimum cannot be selected) and `Save & Next Round →` (commits round scores, updates matrix & standings, and opens the standings page). `Save & Next Round` is disabled while *Save Validation* fails.
+* **Minimum Bid Hint:** In the bid entry view, a player with 17 points or more has a badge beside their name showing their minimum bid, e.g. `أقل طلب 4`.
+* **Total in Bid Entry:** Every player's cumulative total is shown in large type on their row in the bid entry view.
+* **Standings Button:** `الترتيب` in the modal header opens the standings page over the round without losing any entries.
 
 ### D. Heart Transfer Selection Pop-Up (`#modalHeartTransfer`)
 * Rendered as a **direct child of `<body>`** with a higher `z-index` (e.g., `10050`) so it always stacks cleanly above the Tricks & Scoring modal.
@@ -151,7 +153,10 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 | Points | النقاط |
 | King | الملك |
 | Edit Bids | تعديل الطلبات |
-| Save & Next Round | حفظ والجولة التالية |
+| Save & Next Round | حفظ وعرض الترتيب |
+| Standings | الترتيب |
+| Standings after Round X | الترتيب بعد الجولة X |
+| Start Round X | ابدأ الجولة X |
 | Undo Last Round | تراجع عن آخر جولة |
 | New Game | مباراة جديدة |
 | Cancel | إلغاء |
@@ -159,7 +164,12 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 | Choose which player receives -5 points this round: | اختر اللاعب الذي يأخذ -5 في هذه الجولة: |
 | [Player Name] wins the match | فاز [الاسم] بالمباراة |
 
-### F. Undo & New Game Confirmation
+### F. Standings Page
+* Opens automatically after every newly saved round, and from the `الترتيب` button inside a round.
+* Shows all 4 players in rank order with their cumulative total, their points in the last counted round, and the `👑` badge.
+* After a save, its main button starts the next round. When opened from inside a round, it returns to that round. When the match ends, it announces the winner.
+
+### G. Undo & New Game Confirmation
 * **Undo Last Round:** Removes the most recently saved round from the totals and reopens it with its bids, tricks, `💀`, and `❤️` intact, so it can be corrected and saved again. Pressing it again undoes the round before it. The button is disabled when no round is saved.
 * **New Game Confirmation:** `New Game` first asks `هل تريد بدء مباراة جديدة؟ ستُحذف نقاط المباراة الحالية.` Data is cleared only after the user confirms. Cancelling changes nothing.
 
