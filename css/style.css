@@ -75,6 +75,13 @@ button:disabled { cursor: not-allowed; }
   gap: 16px;
 }
 
+/* شاشة البداية */
+.splash { background: #0d5c4b; color: #fff; }
+.splash #app { min-block-size: 100vh; min-block-size: 100dvh; align-content: center; justify-items: center; gap: 0; text-align: center; }
+.splash img { inline-size: min(48vw, 208px, 32vh); block-size: auto; }
+.splash h1 { margin-block: 20px 40px; font-size: clamp(1.625rem, 8.5vw, 2.5rem); line-height: 1.2; white-space: nowrap; }
+.splash .primary { inline-size: min(100%, 280px); min-block-size: 56px; background: #fff; color: #0d5c4b; font-size: 1.25rem; }
+
 /* الأزرار */
 .primary, .secondary, .danger {
   min-block-size: 48px;

@@ -18,6 +18,8 @@
   /** الجولة المفتوحة في النافذة: { index, view: 'bids'|'tricks', draft, dirty } */
   let sheet = null;
   let lastNames = null;
+  /** شاشة البداية تظهر عند فتح الرابط، ولا تتكرر عند تحديث الصفحة نفسها. */
+  let entered = readEntered();
 
   /* ---------- الحفظ ---------- */
 
@@ -36,6 +38,23 @@
     } catch {
       toast('تعذر حفظ المباراة في هذا المتصفح. لا تغلق الصفحة.');
     }
+  }
+
+  function readEntered() {
+    try {
+      return sessionStorage.getItem(`${STORAGE_KEY}-entered`) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function enter() {
+    entered = true;
+    try {
+      sessionStorage.setItem(`${STORAGE_KEY}-entered`, '1');
+    } catch { /* تظهر شاشة البداية مرة أخرى فقط */ }
+    render();
+    window.scrollTo(0, 0);
   }
 
   /* ---------- مساعدات ---------- */
@@ -120,6 +139,11 @@
   /* ---------- الصفحة الرئيسية ---------- */
 
   function render() {
+    document.body.classList.toggle('splash', !entered);
+    if (!entered) {
+      app.innerHTML = splashPage();
+      return;
+    }
     if (!state) {
       app.innerHTML = setupPage();
       return;
@@ -138,6 +162,14 @@
       ${primaryAction(match)}
       ${history(match)}
       ${rulesHint()}`;
+  }
+
+  function splashPage() {
+    const playing = state && R.computeMatch(state.rounds).counted > 0 && !R.computeMatch(state.rounds).finished;
+    return `
+      <img src="strawberry.svg" alt="" width="120" height="132">
+      <h1 dir="ltr">tarneeb-scoreboard</h1>
+      <button class="primary" data-act="enter">${playing ? 'أكمل المباراة' : 'ابدأ'}</button>`;
   }
 
   function setupPage() {
@@ -592,6 +624,7 @@
   /* ---------- الأحداث ---------- */
 
   const actions = {
+    enter,
     names: editNames,
     'new-game': newGame,
     undo,

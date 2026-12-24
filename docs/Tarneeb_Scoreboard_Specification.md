@@ -115,6 +115,10 @@ A player's cumulative total score **at the start of a round** (before that round
 
 The interface is mobile-first (tested down to `375px` viewport width with zero horizontal overflow) and consists of four core components. The whole interface is in Arabic and laid out right-to-left (see *E. Arabic Interface*).
 
+### Start Screen
+* Shown when the link is opened: a strawberry logo, `tarneeb-scoreboard` beneath it, and one button. Refreshing the same tab after entering does not show it again.
+* The button reads `ابدأ`, or `أكمل المباراة` when a match with saved rounds is in progress.
+
 ### A. Vertical Live Standings
 * Displays all 4 players ranked by cumulative score in a **vertical list** (`display: flex; flex-direction: column; gap: 8px;`) rather than a horizontal grid so that badges never push the 4th player off-screen.
 * Each row is a horizontal flex line (`justify-content: space-between; align-items: center`):
