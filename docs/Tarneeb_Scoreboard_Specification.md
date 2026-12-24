@@ -72,8 +72,10 @@ $$\text{New Total Score} = \max\left(0,\; \text{Previous Total Score} + \text{Ro
 * **High Bid Made + Penalty:** Player has $10$ pts, bids 8, wins 8 tricks ($+16$), and gets a `💀` penalty ($-5$). Round delta is $+11$. New total score is $10 + 11 = 21$.
 
 ### King Status (`👑`)
-* Any player whose cumulative total score reaches **17 points or higher** ($\text{totalScore} \ge 17$) automatically earns the **👑 King** status badge in the live standings.
-* Multiple players can hold King status at the same time. If a player's score drops below 17 in a later round, the badge is removed dynamically.
+* The **👑 King** is the single player with the highest cumulative total, provided that total is **17 points or higher** ($\text{totalScore} \ge 17$).
+* There is never more than one King. If several players have 17 or more, only the one with the highest total is King.
+* **Tie for King:** If two or more players share the highest total at 17 or above, there is **no King**. Each tied player shows a `⚔️ تعادل` badge beside their name until one of them leads alone.
+* King status is recalculated after every round, edit, and undo. It does not affect scoring, and the *Mandatory Minimum Bid* still depends only on each player's own total.
 
 ### Mandatory Minimum Bid
 A player's cumulative total score **at the start of a round** (before that round is scored) sets the lowest bid they may make in that round:
@@ -105,9 +107,9 @@ A player's cumulative total score **at the start of a round** (before that round
 The interface is mobile-first (tested down to `375px` viewport width with zero horizontal overflow) and consists of four core components. The whole interface is in Arabic and laid out right-to-left (see *E. Arabic Interface*).
 
 ### A. Vertical Live Standings
-* Displays all 4 players ranked by cumulative score in a **vertical list** (`display: flex; flex-direction: column; gap: 8px;`) rather than a horizontal grid so that multiple `👑 King` badges never push the 4th player off-screen.
+* Displays all 4 players ranked by cumulative score in a **vertical list** (`display: flex; flex-direction: column; gap: 8px;`) rather than a horizontal grid so that badges never push the 4th player off-screen.
 * Each row is a horizontal flex line (`justify-content: space-between; align-items: center`):
-  * **Start side (right in RTL):** Rank badge (`1st`, `2nd`, `3rd`, `4th`), player name (with `text-overflow: ellipsis` for long names), and the `👑 King` badge (`flex-shrink: 0`) when score $\ge 17$.
+  * **Start side (right in RTL):** Rank badge (`1st`, `2nd`, `3rd`, `4th`), player name (with `text-overflow: ellipsis` for long names), and the `👑 King` badge or the `⚔️` tie badge (`flex-shrink: 0`) as defined in *King Status*.
   * **End side (left in RTL):** Current cumulative total score (never below $0$).
 
 ### B. Scorecard Matrix (Round History Table)
@@ -152,6 +154,7 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 | No Bid / Bid X | بدون طلب / الطلب X |
 | Points | النقاط |
 | King | الملك |
+| Tie for King | تعادل |
 | Edit Bids | تعديل الطلبات |
 | Save & Next Round | حفظ وعرض الترتيب |
 | Standings | الترتيب |
@@ -166,7 +169,7 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 
 ### F. Standings Page
 * Opens automatically after every newly saved round, and from the `الترتيب` button inside a round.
-* Shows all 4 players in rank order with their cumulative total, their points in the last counted round, and the `👑` badge.
+* Shows all 4 players in rank order with their cumulative total, their points in the last counted round, and the `👑` or `⚔️` badge.
 * After a save, its main button starts the next round. When opened from inside a round, it returns to that round. When the match ends, it announces the winner.
 
 ### G. Undo & New Game Confirmation

@@ -39,6 +39,17 @@
     return score;
   }
 
+  /**
+   * الملك لاعب واحد فقط: صاحب أعلى مجموع إذا وصل إلى 17 أو أكثر.
+   * إذا تعادل أكثر من لاعب على هذا المجموع فلا يوجد ملك، وتظهر أرقامهم في tied.
+   */
+  function kingStatus(totals) {
+    const top = Math.max(...totals);
+    if (top < KING_AT) return { kingId: null, tied: [] };
+    const leaders = IDS.filter((id) => totals[id] === top);
+    return leaders.length === 1 ? { kingId: leaders[0], tied: [] } : { kingId: null, tied: leaders };
+  }
+
   function trickTotal(round) {
     return IDS.reduce((sum, id) => sum + round.tricks[id], 0);
   }
@@ -143,7 +154,7 @@
 
   const api = {
     IDS, ALLOWED_BIDS, TRICKS_PER_ROUND, KING_AT, WIN_AT,
-    minBid, isBidAllowed, baseScore, roundDelta, trickTotal, createRound,
+    minBid, isBidAllowed, baseScore, roundDelta, kingStatus, trickTotal, createRound,
     computeMatch, isBelowMinimum, bidsReady, checkRound, hydrate,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

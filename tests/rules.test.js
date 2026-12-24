@@ -87,6 +87,14 @@ test('التعادل على القمة يعني جولة إضافية', () => {
   assert.equal(done.tie, false);
 });
 
+test('الملك واحد فقط، ولا ملك عند التعادل', () => {
+  assert.deepEqual(R.kingStatus([16, 10, 0, 0]), { kingId: null, tied: [] });
+  assert.deepEqual(R.kingStatus([16, 16, 0, 0]), { kingId: null, tied: [] });
+  assert.deepEqual(R.kingStatus([17, 10, 0, 0]), { kingId: 0, tied: [] });
+  assert.deepEqual(R.kingStatus([19, 22, 18, 0]), { kingId: 1, tied: [] });
+  assert.deepEqual(R.kingStatus([22, 22, 18, 0]), { kingId: null, tied: [0, 1] });
+});
+
 test('شروط حفظ الجولة', () => {
   const zero = [0, 0, 0, 0];
   const check = (b, t, totals = zero) => R.checkRound(round(b, t), totals);

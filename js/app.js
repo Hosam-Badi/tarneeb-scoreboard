@@ -158,15 +158,17 @@
   /** lastRound: إذا أُعطيت، تظهر نقاط هذه الجولة بجانب المجموع. */
   function standings(match, lastRound) {
     const order = [...IDS].sort((a, b) => match.totals[b] - match.totals[a] || a - b);
+    const { kingId, tied } = R.kingStatus(match.totals);
     const rows = order.map((id) => {
       const total = match.totals[id];
       const rank = 1 + IDS.filter((other) => match.totals[other] > total).length;
-      const king = total >= R.KING_AT;
+      const king = id === kingId;
       return `<li class="lane ${king ? 'is-king' : ''}">
         <div class="lane-head">
           <span class="rank" aria-label="المركز ${rank}">${rank}</span>
           <span class="lane-name">${name(id)}</span>
           ${king ? '<span class="king">👑 الملك</span>' : ''}
+          ${tied.includes(id) ? '<span class="king tied" title="تعادل على أعلى مجموع، لا يوجد ملك">⚔️ تعادل</span>' : ''}
           ${lastRound ? `<span class="lane-delta ${tone(R.roundDelta(lastRound, id))}" aria-label="نقاط الجولة">${signed(R.roundDelta(lastRound, id))}</span>` : ''}
           <strong class="lane-total" aria-label="${points(total)}">${total}</strong>
         </div>
@@ -242,6 +244,7 @@
       <li>طلب 1 وطلب 6 ممنوعان.</li>
       <li>أقل طلب إجباري: 3 من 17 نقطة، و4 من 22، و5 من 27.</li>
       <li>💀 تخصم 5. و❤️ تعطي 5 للاعب وتخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
+      <li>👑 الملك هو صاحب أعلى مجموع من 17 نقطة. إذا تعادل لاعبان على القمة فلا يوجد ملك، وتظهر ⚔️ بجانب اسميهما.</li>
       <li>المجموع لا ينزل تحت الصفر.</li>
       <li>من يصل إلى 31 أولًا يفوز. عند التعادل على القمة تُلعب جولة إضافية.</li>
     </ul></details>`;

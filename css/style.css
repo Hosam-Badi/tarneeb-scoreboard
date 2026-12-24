@@ -107,6 +107,7 @@ button:disabled { cursor: not-allowed; }
 .rank { flex: none; inline-size: 20px; color: var(--muted); font-weight: 700; }
 .lane-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; font-weight: 700; }
 .king { flex-shrink: 0; padding: 0 8px; border-radius: 99px; background: var(--gold-wash); color: var(--gold-ink); font-size: .875rem; font-weight: 700; white-space: nowrap; }
+.king.tied { background: var(--red-wash); color: var(--red); }
 .lane-total { margin-inline-start: auto; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
 .track { position: relative; block-size: 8px; border-radius: 4px; background: var(--table); overflow: hidden; }
 .fill { display: block; block-size: 100%; border-radius: 4px; background: var(--felt); transition: inline-size .4s ease-out; }
