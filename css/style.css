@@ -74,7 +74,8 @@ h1 { font-size: 1.375rem; font-weight: 800; }
 h2 { font-size: 1.125rem; font-weight: 700; line-height: 1.35; }
 h3 { font-size: 1.0625rem; font-weight: 700; }
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* سفاري على الآيفون يضيف حشوة وهامشًا وشكلًا خاصًا للأزرار، فنلغيها لتتطابق كل الهواتف. */
+button { -webkit-appearance: none; appearance: none; margin: 0; padding: 0; border-radius: 0; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -255,7 +256,7 @@ dialog::backdrop { background: rgb(40 6 14 / .6); }
 .bids button[aria-pressed='true'] { background: var(--leaf); border-color: var(--leaf); color: var(--on-leaf); opacity: 1; text-decoration: none; font-weight: 800; }
 .warn { margin-block-start: 6px; color: var(--red); font-size: .875rem; font-weight: 600; }
 
-.mod { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: 1.1875rem; }
+.mod { flex: none; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: 1.1875rem; }
 .mod[aria-pressed='true'] { border-color: var(--brand); background: var(--brand); color: #fff; }
 .points { flex: none; margin-inline-start: auto; font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
 .player-tricks { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 6px; }
@@ -290,6 +291,10 @@ dialog::backdrop { background: rgb(40 6 14 / .6); }
 .rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .rain img { position: absolute; inset-block-start: -40px; inset-inline-start: var(--x); inline-size: var(--s); block-size: auto; animation: fall 2.6s var(--d) ease-in both; }
 @keyframes fall { to { transform: translateY(110vh) rotate(200deg); } }
+
+/* توسيط الأيقونات والأرقام داخل الأزرار المربعة */
+.icon, .mod, .stepper button, .bids button, .picker button { display: inline-flex; align-items: center; justify-content: center; }
+.icon .i, .mod .i, .stepper .i { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
