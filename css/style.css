@@ -170,7 +170,8 @@ body:not(.splash)::before { content: ''; position: absolute; z-index: -1; inset:
 .history table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; margin-block-start: 8px; text-align: center; }
 .history th:first-child { inline-size: 40px; }
 .history thead .avatar { display: grid; margin: 0 auto 2px; inline-size: 26px; block-size: 26px; font-size: .875rem; }
-.history thead th { padding: 4px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; }
+.history thead th { padding: 4px 2px; font-size: .875rem; font-weight: 600; }
+.col-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history tbody tr { border-block-start: 1px solid var(--line); }
 .history tbody tr[data-act] { cursor: pointer; }
 .history tbody tr[data-act]:hover { background: var(--page); }
@@ -237,11 +238,16 @@ dialog::backdrop { background: rgb(40 6 14 / .6); }
 .score .lane-total { margin-inline-start: 0; min-inline-size: 48px; text-align: end; font-size: 2.25rem; }
 .lane-delta { flex: none; margin-inline-start: auto; font-size: 1.0625rem; font-weight: 700; }
 .round-nav { display: flex; align-items: center; justify-content: space-between; padding-inline: 4px; }
+.dealer { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; min-inline-size: 0; padding: 0 12px; border: 0; background: none; }
+.dealer b { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dealer .i { inline-size: 1em; block-size: 1em; }
 .sheet-body { overflow-y: auto; overscroll-behavior: contain; padding-inline: 16px; }
 .sheet-foot { background: var(--card); padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); display: grid; gap: 8px; }
 .status { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; font-weight: 600; }
 .status.good { color: var(--leaf); }
 .status.bad { color: var(--red); }
+.foot-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 40px; }
+.rest { flex: 0 1 auto; min-inline-size: 0; min-block-size: 40px; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 2px solid var(--leaf); border-radius: 12px; background: none; color: var(--leaf); font-weight: 700; }
 .foot-buttons { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
 .foot-buttons button { padding-inline: 8px; }
 
@@ -288,9 +294,13 @@ dialog::backdrop { background: rgb(40 6 14 / .6); }
 .choices { display: grid; gap: 8px; }
 .choices button { display: flex; align-items: center; gap: 10px; min-block-size: 52px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: 1.0625rem; font-weight: 700; }
 .choices button:hover { border-color: var(--red); }
+.choices > button > .i { margin-inline-start: auto; color: var(--leaf); }
+.choices button[aria-pressed='true'] { border-color: var(--leaf); }
 .choices .cost { margin-inline-start: auto; color: var(--red); }
 
-#toast { inset: max(12px, env(safe-area-inset-top)) 0 auto; margin: 0 auto; inline-size: max-content; max-inline-size: calc(100% - 32px); padding: 8px 16px; border: 0; border-radius: 99px; background: var(--ink); color: var(--card); font-weight: 600; pointer-events: none; }
+/* الرسائل القصيرة: فوق أزرار الحفظ، حتى لا تغطي العنوان */
+#toast { position: fixed; z-index: 10; inset: auto 0 calc(148px + env(safe-area-inset-bottom)); margin: 0 auto; inline-size: max-content; max-inline-size: calc(100% - 32px); block-size: auto; padding: 8px 16px; border: 0; border-radius: 20px; background: var(--ink); color: var(--card); font-weight: 600; text-align: center; pointer-events: none; }
+#toast:not(.show) { display: none; }
 
 .rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .rain img { position: absolute; inset-block-start: -40px; inset-inline-start: var(--x); inline-size: var(--s); block-size: auto; animation: fall 2.6s var(--d) ease-in both; }
@@ -299,6 +309,37 @@ dialog::backdrop { background: rgb(40 6 14 / .6); }
 /* توسيط الأيقونات والأرقام داخل الأزرار المربعة */
 .icon, .mod, .stepper button, .bids button, .picker button { display: inline-flex; align-items: center; justify-content: center; }
 .icon .i, .mod .i, .stepper .i { display: block; }
+
+/* شاشات ضيقة: شارة الملك تصبح تاجًا فقط ليظهر الاسم */
+@media (max-width: 419px) {
+  .score .king:not(.tied) { padding: 2px 7px; }
+  .score .king:not(.tied) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .score .king.tied .i { display: none; }
+}
+@media (max-width: 340px) {
+  .king:not(.tied) { padding: 2px 7px; }
+  .king:not(.tied) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* الهاتف بالعرض: لاعبان في كل صف، والعنوان والتنقل في سطر واحد */
+@media (orientation: landscape) and (max-height: 480px) {
+  .sheet[open] { max-inline-size: 920px; max-block-size: none; margin: 0 auto; border-radius: 0; grid-template: 'nav head' auto 'body body' minmax(0, 1fr) 'foot foot' auto / auto minmax(0, 1fr); }
+  .sheet > .sheet-head { grid-area: head; padding-inline-start: 4px; }
+  .sheet-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .round-nav { grid-area: nav; }
+  .round-nav span, .dealer { max-inline-size: 180px; }
+  .sheet-body { grid-area: body; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 24px; }
+  .opening { grid-column: 1 / -1; }
+  .player { border-block-start: 1px solid var(--line); }
+  .stepper button { inline-size: 42px; }
+  .sheet-foot { grid-area: foot; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+  .score[open] { grid-template: 'head' auto 'body' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
+  .score > .sheet-head { padding-inline-start: 16px; }
+  .score .sheet-body { grid-template-columns: minmax(0, 1fr); }
+  .score .standings ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score .sheet-foot { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  #toast { inset-block-end: 80px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

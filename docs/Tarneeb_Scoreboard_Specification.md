@@ -8,7 +8,7 @@ This specification documents the standalone, client-side Tarneeb scoreboard web 
 
 * **Player Count:** Fixed 4 players per match. Names are customizable during match setup and editable without losing match structure.
 * **Match Length:** No fixed number of rounds. Rounds continue until one player leads alone with a cumulative total of **31 points or higher** (see *Match End & Winner*).
-* **Dealer Rotation:** Tracks and displays the active dealer for each round (e.g., `Dealer: Player 4`), rotating sequentially across the 4 players each round.
+* **Dealer Rotation:** Tracks and displays the active dealer for each round (e.g., `Dealer: Player 4`), rotating sequentially across the 4 players each round. In the current round, tapping the dealer's name opens a list to choose another dealer. Rotation continues from the chosen player, and saved rounds are not changed.
 * **Tricks Per Round:** Standard 13-trick Tarneeb deck distribution (`Total Tricks Played: X / 13`). A warning indicator (`⚠️`) displays whenever the sum is not equal to 13, and saving may ask for confirmation (see *Save Validation*).
 
 ---
@@ -43,7 +43,8 @@ A round can be saved once all 4 players have a valid bid (Round 1 needs no bids)
 
 | Trick Total | No player bid 0 | At least one player bid 0 |
 | :--- | :--- | :--- |
-| Below 13 | Alert before saving | Saved directly |
+| 0 (nothing entered) | Alert before saving | Alert before saving |
+| 1 to 12 | Alert before saving | Saved directly |
 | Exactly 13 | Saved directly | Saved directly |
 | Above 13 | Alert before saving | Alert before saving |
 
@@ -141,6 +142,7 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 * **Header:** `Round X Tricks & Scoring` title and close (`×`) button.
 * **Round Navigation Bar:** Previous (`←`) and Next (`→`) round buttons flanking `Round X` and `Dealer: [Name]`.
 * **Tricks Counter Bar:** `Total Tricks Played: X / 13` pill with a warning icon (`⚠️`) whenever `X !== 13`.
+* **Remainder Button:** When only one player's tricks have not been entered and the total is below 13, a button such as `الباقي 4 لـ [الاسم]` gives them the remaining tricks in one tap.
 * **Player Rows (4 rows):**
   * **Player Column (right side in RTL):** Player name with two compact icon buttons directly beside it—`💀` (Skull Penalty) and `❤️` (Heart Bonus). Underneath sits the player's bid pill (`No Bid` or `Bid X`) and, if applicable, a `❤️ -5` target badge.
     * Active `💀` state: red border and subtle glow (`#ff4d4f`).
@@ -237,7 +239,12 @@ All match data persists locally in the browser via `localStorage` so refreshing 
 * **Defensive State Hydration:** When loading from `localStorage`, default missing `penalties` flags to `false` and missing `heartTransfer` fields to `null` to prevent crashes from older saved sessions.
 * **Clean Round Resets:** Reset all `penalties` to `false` and `heartTransfer` to `null` when advancing to a fresh round, clearing current round scores, or starting a New Game.
 * **Mobile Touch & Event Handling:** Bind click handlers cleanly (handling clicks on inner emoji/text nodes without `pointer-events` or `e.target` mismatches).
-* **Cache-Busting:** Append version query strings (e.g., `?v=1.0`) to `<link>` CSS and `<script>` JS tags in HTML so mobile browsers pull fresh assets after deployments.
+* **Releases:** The `?v=` number in `index.html` and `VERSION` in `sw.js` must match. A test checks this.
+* **Offline Use:** `sw.js` stores the app's files after the first visit, so it opens without internet. Online, the page always loads the newest release, and falls back to the stored one if the network takes over 3 seconds.
+* **Several Windows:** Before every tap, and whenever the page becomes visible, the app checks whether the match changed in another window. If so, it shows the latest version instead of overwriting it.
+* **Unsaved Edits:** Changes to a saved round survive a page refresh until they are saved or discarded.
+* **Repeat Taps:** For 0.4 seconds after a screen change, a second tap in the same place is ignored.
+* **Name Entry:** The keyboard's Next key moves to the next name. It never starts the match.
 
 ---
 

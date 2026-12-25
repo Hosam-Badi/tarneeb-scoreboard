@@ -122,10 +122,10 @@
     return { ok: true, reason: null };
   }
 
-  /** يُطلب التأكيد إذا زاد مجموع الأكلات عن 13، أو نقص عنها ولم يطلب أي لاعب 0. */
+  /** يُطلب التأكيد إذا لم تُسجّل أي أكلة، أو زاد المجموع عن 13، أو نقص عنها ولم يطلب أي لاعب 0. */
   function needsSaveConfirm(round) {
     const total = trickTotal(round);
-    if (total > TRICKS_PER_ROUND) return true;
+    if (total === 0 || total > TRICKS_PER_ROUND) return true;
     return total < TRICKS_PER_ROUND && !IDS.some((id) => round.bids[id] === 0);
   }
 
@@ -139,9 +139,12 @@
     });
     const firstDealer = int(raw.rounds[0] && raw.rounds[0].dealerId, 3, 0);
     let open = false;
+    let nextDealer = firstDealer;
     const rounds = raw.rounds.map((source, index) => {
       const r = source || {};
-      const round = createRound(index + 1, (firstDealer + index) % 4);
+      // الموزّع قد يتغير يدويًا في أي جولة، ثم يستمر الترتيب بعده.
+      const round = createRound(index + 1, int(r.dealerId, 3, nextDealer));
+      nextDealer = (round.dealerId + 1) % 4;
       // جولة أولى لُعبت بطلبات قبل هذه القاعدة تبقى كما هي.
       if (index === 0) round.noBids = r.noBids === true || (r.completed !== true && !r.playedBids);
       for (const id of IDS) {

@@ -140,6 +140,7 @@ test('التأكيد قبل حفظ مجموع زائد دائمًا، أو نا�
   assert.equal(R.needsSaveConfirm(round([2, 4, 2, 5], [4, 4, 2, 5])), true);
   assert.equal(R.needsSaveConfirm(round([0, 4, 2, 5], [0, 4, 2, 1])), false);
   assert.equal(R.needsSaveConfirm(round([0, 4, 2, 5], [3, 4, 2, 5])), true);
+  assert.equal(R.needsSaveConfirm(round([0, 4, 2, 5], [0, 0, 0, 0])), true);
 });
 
 test('طلب لُعب فعلًا يبقى مقبولًا مع تحذير إذا ارتفع الحد', () => {
@@ -161,4 +162,10 @@ test('البيانات القديمة أو الناقصة لا تعطل التط
   assert.equal(s.rounds[0].penalties[0], false);
   assert.equal(s.rounds[1].bids[0], null);
   assert.equal(s.rounds[1].dealerId, 3);
+});
+
+test('تغيير الموزّع يبقى بعد إعادة الفتح ويستمر الترتيب بعده', () => {
+  const players = [{}, {}, {}, {}];
+  const rounds = [{ dealerId: 0 }, { dealerId: 3 }, {}, { dealerId: 9 }];
+  assert.deepEqual(R.hydrate({ players, rounds }).rounds.map((r) => r.dealerId), [0, 3, 0, 1]);
 });

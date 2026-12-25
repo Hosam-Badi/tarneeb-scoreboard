@@ -5,18 +5,23 @@
   const { IDS } = R;
   const LOGO = '<img src="img/logo-on-red.svg" alt="" width="32" height="39">';
   const STORAGE_KEY = 'tarneeb-scoreboard';
+  const EDIT_KEY = `${STORAGE_KEY}-edit`;
 
   const $ = (id) => document.getElementById(id);
   const app = $('app');
   const roundModal = $('modalRound');
   const standingsModal = $('modalStandings');
   const heartModal = $('modalHeartTransfer');
+  const dealerModal = $('modalDealer');
   const namesModal = $('modalNames');
   const shareModal = $('modalShare');
   const confirmModal = $('modalConfirm');
+  const toastEl = $('toast');
 
+  /** آخر نص قرأته هذه الصفحة أو كتبته في التخزين. إذا اختلف فقد غيّرته نافذة أخرى. */
+  let stored = null;
   let state = load();
-  /** الجولة المفتوحة في النافذة: { index, view: 'bids'|'tricks', draft, dirty } */
+  /** الجولة المفتوحة في النافذة: { index, view: 'bids'|'tricks', draft, dirty, touched } */
   let sheet = null;
   let lastNames = null;
   /** شاشة البداية تظهر عند فتح الرابط، ولا تتكرر عند تحديث الصفحة نفسها. */
@@ -26,7 +31,10 @@
 
   function load() {
     try {
-      return R.hydrate(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+      stored = localStorage.getItem(STORAGE_KEY);
+      const loaded = R.hydrate(JSON.parse(stored));
+      if (loaded && !R.computeMatch(loaded.rounds).finished) ensureOpenRound(loaded.rounds);
+      return loaded;
     } catch {
       return null;
     }
@@ -34,11 +42,55 @@
 
   function save() {
     try {
-      if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, currentRound: openIndex() + 1 }));
+      const text = state ? JSON.stringify({ ...state, currentRound: openIndex() + 1 }) : null;
+      if (text) localStorage.setItem(STORAGE_KEY, text);
       else localStorage.removeItem(STORAGE_KEY);
+      stored = text;
     } catch {
       toast('تعذر حفظ المباراة في هذا المتصفح. لا تغلق الصفحة.');
     }
+  }
+
+  /** إذا تغيرت المباراة في نافذة أخرى تُعرض أحدث نسخة، حتى لا تكتب النسخة القديمة فوقها. */
+  function sync() {
+    let current;
+    try {
+      current = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return false;
+    }
+    if (current === stored) return false;
+    state = load();
+    sheet = null;
+    keepEdit();
+    document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+    render();
+    if (entered) toast('تغيّرت المباراة في نافذة أخرى، وهذه أحدث نسخة منها.');
+    return true;
+  }
+
+  /** يحفظ تعديل الجولة السابقة مؤقتًا حتى لا يضيع إذا تحدّثت الصفحة قبل حفظه. */
+  function keepEdit() {
+    try {
+      if (sheet && sheet.editing && sheet.dirty) {
+        const { index, view, draft } = sheet;
+        sessionStorage.setItem(EDIT_KEY, JSON.stringify({ index, view, draft, base: stored }));
+      } else {
+        sessionStorage.removeItem(EDIT_KEY);
+      }
+    } catch { /* يبقى التعديل في الصفحة المفتوحة فقط */ }
+  }
+
+  function restoreEdit() {
+    try {
+      const edit = JSON.parse(sessionStorage.getItem(EDIT_KEY));
+      if (!edit || edit.base !== stored || !state.rounds[edit.index].completed) return;
+      const rounds = state.rounds.map((round, i) => (i === edit.index ? edit.draft : round));
+      const { [edit.index]: draft } = R.hydrate({ players: state.players, rounds }).rounds;
+      openRound(edit.index, edit.view);
+      sheet.draft = draft;
+      changed();
+    } catch { /* لا يوجد تعديل صالح */ }
   }
 
   function readEntered() {
@@ -61,6 +113,8 @@
   /* ---------- مساعدات ---------- */
 
   const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  /** الاسم في مكان قد يُقص فيه: يُقص من نهايته في العربية والإنجليزية. */
+  const plainName = (id) => esc(state.players[id].name);
   const name = (id) => `<bdi>${esc(state.players[id].name)}</bdi>`;
   const signed = (n) => `<bdi dir="ltr">${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}</bdi>`;
   const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
@@ -108,21 +162,25 @@
     return match.finished ? match.counted - 1 : openIndex();
   }
 
-  function ensureOpenRound() {
-    if (state.rounds.every((r) => r.completed)) {
-      const last = state.rounds[state.rounds.length - 1];
-      state.rounds.push(R.createRound(state.rounds.length + 1, (last.dealerId + 1) % 4));
+  function ensureOpenRound(rounds) {
+    if (rounds.every((r) => r.completed)) {
+      const last = rounds[rounds.length - 1];
+      rounds.push(R.createRound(rounds.length + 1, (last.dealerId + 1) % 4));
     }
   }
 
   let toastTimer;
   function toast(message) {
-    const el = $('toast');
+    const el = toastEl;
     el.textContent = message;
-    // إعادة الفتح تضع الرسالة فوق أي نافذة مفتوحة.
+    // يجب أن تظهر الرسالة فوق أي نافذة مفتوحة.
     if (el.showPopover) {
       if (el.matches(':popover-open')) el.hidePopover();
       el.showPopover();
+    } else {
+      // هواتف قديمة: توضع الرسالة داخل آخر نافذة مفتوحة.
+      const dialogs = document.querySelectorAll('dialog[open]');
+      (dialogs[dialogs.length - 1] || document.body).append(el);
     }
     el.classList.add('show');
     clearTimeout(toastTimer);
@@ -236,10 +294,10 @@
         <div class="lane-head">
           <span class="rank" aria-label="المركز ${rank}">${rank}</span>
           ${avatar(id)}
-          <span class="lane-name">${name(id)}</span>
+          <span class="lane-name" dir="auto">${plainName(id)}</span>
           ${previous ? movement(id, rank, previous) : ''}
-          ${king ? '<span class="king">' + ico('crown') + 'الملك</span>' : ''}
-          ${tied.includes(id) ? '<span class="king tied" title="تعادل على أعلى مجموع، لا يوجد ملك">' + ico('tie') + 'تعادل</span>' : ''}
+          ${king ? '<span class="king">' + ico('crown') + '<span>الملك</span></span>' : ''}
+          ${tied.includes(id) ? '<span class="king tied" title="تعادل على أعلى مجموع، لا يوجد ملك">' + ico('tie') + '<span>تعادل</span></span>' : ''}
           ${lastRound ? `<span class="lane-delta ${tone(R.roundDelta(lastRound, id))}" aria-label="نقاط الجولة">${signed(R.roundDelta(lastRound, id))}</span>` : ''}
           <strong class="lane-total" aria-label="${points(total)}">${total}</strong>
         </div>
@@ -300,7 +358,7 @@
       <h2>الجولات</h2>
       <p>نقاط كل جولة وتحتها المجموع. اضغط على جولة لتعديلها.</p>
       <table>
-        <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${avatar(id)}${name(id)}</th>`).join('')}</tr></thead>
+        <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${avatar(id)}<span class="col-name" dir="auto">${plainName(id)}</span></th>`).join('')}</tr></thead>
         <tbody>${rows}</tbody>
         <tfoot><tr><th scope="row">Σ<span class="sr"> المجموع</span></th>${match.totals.map((t) => `<td>${t}</td>`).join('')}</tr></tfoot>
       </table>${extra}
@@ -318,7 +376,7 @@
       <li>العقوبة ${ico('skull')} تخصم 5. والقلب ${ico('heart')} يعطي 5 للاعب ويخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
       <li>الملك ${ico('crown')} هو صاحب أعلى مجموع من 17 نقطة. إذا تعادل لاعبان على القمة فلا يوجد ملك، وتظهر علامة التعادل ${ico('tie')} بجانب اسميهما.</li>
       <li>المجموع لا ينزل تحت الصفر.</li>
-      <li>من يصل إلى 31 أولًا يفوز. عند التعادل على القمة تُلعب جولة إضافية.</li>
+      <li>تنتهي المباراة عندما يصل لاعب إلى 31. إذا وصل أكثر من لاعب في الجولة نفسها يفوز صاحب المجموع الأعلى، وإذا تعادلوا على القمة تُلعب جولة إضافية.</li>
     </ul></details>`;
   }
 
@@ -333,8 +391,11 @@
       // الجولة المحفوظة تُعدّل على نسخة، ولا تتغير النقاط إلا بعد الحفظ.
       draft: editing ? { ...structuredClone(round), playedBids: { ...round.bids } } : round,
       dirty: false,
+      // من سُجّلت أكلاته، حتى لو كانت 0. يحتاجها زر «الباقي».
+      touched: new Set(IDS.filter((id) => round.tricks[id] > 0)),
       view: view || (editing || R.bidsReady(round, R.computeMatch(state.rounds).before[index]) ? 'tricks' : 'bids'),
     };
+    keepEdit();
     renderSheet();
     if (!roundModal.open) roundModal.showModal();
     const body = roundModal.querySelector('.sheet-body');
@@ -355,7 +416,9 @@
       </header>
       <nav class="round-nav" aria-label="التنقل بين الجولات">
         <button class="icon" data-act="go" data-step="-1" data-key="prev" aria-label="الجولة السابقة" ${index === 0 ? 'disabled' : ''}>${ico('right')}</button>
-        <span>الموزّع: <b>${name(draft.dealerId)}</b></span>
+        ${editing
+          ? `<span>الموزّع: <b>${name(draft.dealerId)}</b></span>`
+          : `<button class="dealer" data-act="dealer" data-key="dealer" aria-label="الموزّع: ${plainName(draft.dealerId)}، اضغط لتغييره">الموزّع: <b>${name(draft.dealerId)}</b>${ico('down-line')}</button>`}
         <button class="icon" data-act="go" data-step="1" data-key="next" aria-label="الجولة التالية" ${index >= last ? 'disabled' : ''}>${ico('left')}</button>
       </nav>
       <div class="sheet-body">${draft.noBids ? '<p class="opening">الجولة الأولى بدون طلبات. سجّل أكلات كل لاعب، وكل أكلة بنقطة.</p>' : ''}${IDS.map((id) => (isBids ? bidRow(id, draft, totals) : trickRow(id, draft, totals))).join('')}</div>
@@ -369,7 +432,7 @@
     return `<section class="player">
       <div class="player-head">
         ${avatar(id)}
-        <h3>${name(id)}</h3>
+        <h3 dir="auto">${plainName(id)}</h3>
         ${min ? `<span class="must">أقل طلب ${min}</span>` : ''}
         <span class="bid-total" aria-label="المجموع: ${points(totals[id])}"><b>${totals[id]}</b> ${points(totals[id]).includes(' ') && totals[id] > 2 ? points(totals[id]).split(' ')[1] : 'نقطة'}</span>
       </div>
@@ -402,7 +465,7 @@
     return `<section class="player">
       <div class="player-head">
         ${avatar(id)}
-        <h3>${name(id)}</h3>
+        <h3 dir="auto">${plainName(id)}</h3>
         <button class="mod skull" data-act="skull" data-id="${id}" data-key="skull-${id}" aria-pressed="${round.penalties[id]}" aria-label="عقوبة −5 على ${plain}">${ico('skull')}</button>
         <button class="mod heart" data-act="heart" data-id="${id}" data-key="heart-${id}" aria-pressed="${winner}" aria-label="مكافأة القلب +5 لـ ${plain}">${ico('heart')}</button>
         <output class="points ${tone(delta)}" aria-label="نقاط الجولة">${delta === null ? '؟' : signed(delta)}</output>
@@ -425,6 +488,13 @@
     </section>`;
   }
 
+  /** آخر لاعب لم تُسجّل أكلاته، وعدد الأكلات الباقية له. */
+  function remainder(round) {
+    const waiting = IDS.filter((id) => !sheet.touched.has(id));
+    const left = R.TRICKS_PER_ROUND - R.trickTotal(round);
+    return waiting.length === 1 && left > 0 ? { id: waiting[0], left } : null;
+  }
+
   function tricksFooter(round, totals, editing) {
     const total = R.trickTotal(round);
     const check = R.checkRound(round, totals);
@@ -434,8 +504,10 @@
       over: `أكثر بـ ${gap}`,
       under: `أقل بـ ${gap}`,
     }[check.reason];
-    return `<p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
-        ${ico(total === 13 ? 'check' : 'warn')}<span>مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b></span>${why ? `<span>${why}</span>` : ''}</p>
+    const rest = remainder(round);
+    return `<div class="foot-status"><p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
+        ${ico(total === 13 ? 'check' : 'warn')}<span>مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b></span>${why && !rest ? `<span>${why}</span>` : ''}</p>
+        ${rest ? `<button class="rest" data-act="rest" data-id="${rest.id}" data-n="${rest.left}" data-key="rest">الباقي ${rest.left} لـ <bdi>${plainName(rest.id)}</bdi></button>` : ''}</div>
       <div class="foot-buttons">
         ${round.noBids ? '' : '<button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>'}
         <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ وعرض الترتيب'}</button>
@@ -446,6 +518,7 @@
     sheet.dirty = true;
     sheet.picker = null;
     if (!sheet.editing) save();
+    keepEdit();
     renderSheet();
   }
 
@@ -464,6 +537,7 @@
   function closeSheet() {
     leaveSheet(() => {
       sheet = null;
+      keepEdit();
       roundModal.close();
       render();
     });
@@ -478,8 +552,10 @@
     }
     const gap = R.trickTotal(draft) - R.TRICKS_PER_ROUND;
     ask({
-      title: gap < 0 ? 'مجموع الأكلات ناقص' : 'مجموع الأكلات زائد',
-      body: `سجّلت ${tricksText(R.trickTotal(draft))}، ويجب أن يكون المجموع ${R.TRICKS_PER_ROUND}. ${gap < 0 ? 'ينقص' : 'يزيد'} ${tricksText(Math.abs(gap))}.
+      title: R.trickTotal(draft) === 0 ? 'لم تُسجّل أي أكلة' : gap < 0 ? 'مجموع الأكلات ناقص' : 'مجموع الأكلات زائد',
+      body: `${R.trickTotal(draft) === 0
+        ? `يجب أن يكون مجموع الأكلات ${R.TRICKS_PER_ROUND}. هل نسيت إدخالها؟`
+        : `سجّلت ${tricksText(R.trickTotal(draft))}، ويجب أن يكون المجموع ${R.TRICKS_PER_ROUND}. ${gap < 0 ? 'ينقص' : 'يزيد'} ${tricksText(Math.abs(gap))}.`}
         <span class="tally">${IDS.map((id) => `<span>${name(id)} <b>${draft.tricks[id]}</b></span>`).join('')}</span>`,
       yes: 'إكمال الحفظ',
       no: 'رجوع',
@@ -493,11 +569,12 @@
     state.rounds[index] = { ...round, completed: true };
 
     const match = R.computeMatch(state.rounds);
-    if (!match.finished) ensureOpenRound();
+    if (!match.finished) ensureOpenRound(state.rounds);
     save();
     render();
 
     sheet = null;
+    keepEdit();
     roundModal.close();
     window.scrollTo(0, 0);
     if (editing && !match.finished) toast(`حُفظ تعديل الجولة ${index + 1}`);
@@ -514,12 +591,14 @@
     const before = match.before[match.counted - 1];
     const old = ranking(before).map((p) => p.id);
     const lanes = [...standingsModal.querySelectorAll('.lane')];
-    const tops = lanes.map((lane) => lane.offsetTop);
+    const spots = lanes.map((lane) => ({ x: lane.offsetLeft, y: lane.offsetTop }));
     const timing = { duration: 700, delay: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' };
     lanes.forEach((lane, i) => {
       const id = Number(lane.dataset.player);
-      const shift = tops[old.indexOf(id)] - tops[i];
-      if (shift) lane.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], timing);
+      const from = spots[old.indexOf(id)];
+      const x = from.x - spots[i].x;
+      const y = from.y - spots[i].y;
+      if (x || y) lane.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], timing);
       const fill = lane.querySelector('.fill');
       fill.animate([{ inlineSize: `${Math.min(100, (before[id] / R.WIN_AT) * 100)}%` }, { inlineSize: fill.style.inlineSize }], timing);
     });
@@ -624,6 +703,28 @@
     heartModal.showModal();
   }
 
+  /* ---------- الموزّع ---------- */
+
+  function chooseDealer() {
+    const { draft } = sheet;
+    dealerModal.innerHTML = `
+      <header class="sheet-head"><h2 id="dealerTitle">من يوزّع الجولة ${draft.roundNumber}؟</h2>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
+      <p>يستمر التوزيع بالترتيب بعده في الجولات التالية.</p>
+      <div class="choices">${IDS.map((id) => `
+        <button data-act="set-dealer" data-id="${id}" aria-pressed="${id === draft.dealerId}">${avatar(id)}${name(id)}${id === draft.dealerId ? ico('check') : ''}</button>`).join('')}</div>`;
+    dealerModal.showModal();
+  }
+
+  /** يغيّر موزّع الجولة الحالية وما بعدها، ولا يمس الجولات المحفوظة. */
+  function setDealer(id) {
+    state.rounds.slice(sheet.index).forEach((round, i) => {
+      round.dealerId = (id + i) % 4;
+    });
+    dealerModal.close();
+    changed();
+  }
+
   /* ---------- التأكيد والأسماء ---------- */
 
   let onConfirm = null;
@@ -692,12 +793,13 @@
       sheet.draft.bids[d.id] = Number(d.n);
       changed();
     },
+    dealer: chooseDealer,
+    'set-dealer': (d) => setDealer(Number(d.id)),
     'to-tricks': () => showView('tricks'),
     'to-bids': () => showView('bids'),
     trick: (d) => {
       const next = sheet.draft.tricks[d.id] + Number(d.step);
-      sheet.draft.tricks[d.id] = Math.max(0, Math.min(13, next));
-      changed();
+      setTricks(d.id, Math.max(0, Math.min(13, next)));
     },
     pick: (d) => {
       const id = Number(d.id);
@@ -707,13 +809,14 @@
       if (picker) picker.scrollIntoView({ block: 'nearest' });
     },
     'set-tricks': (d) => {
-      sheet.draft.tricks[d.id] = Number(d.n);
-      changed();
+      setTricks(d.id, Number(d.n));
       roundModal.querySelector(`[data-key="count-${d.id}"]`).focus({ preventScroll: true });
     },
     fill: (d) => {
-      sheet.draft.tricks[d.id] = sheet.draft.bids[d.id];
-      changed();
+      setTricks(d.id, sheet.draft.bids[d.id]);
+    },
+    rest: (d) => {
+      setTricks(d.id, Number(d.n));
     },
     skull: (d) => {
       sheet.draft.penalties[d.id] = !sheet.draft.penalties[d.id];
@@ -740,14 +843,48 @@
     },
   };
 
+  function setTricks(id, count) {
+    sheet.draft.tricks[id] = count;
+    sheet.touched.add(Number(id));
+    changed();
+  }
+
   function showView(view) {
     sheet.view = view;
     sheet.picker = null;
+    keepEdit();
     renderSheet();
     roundModal.querySelector('.sheet-body').scrollTop = 0;
   }
 
+  /**
+   * بعد الانتقال إلى شاشة أخرى تُهمل الضغطة السريعة الثانية في المكان نفسه،
+   * حتى لا تضغط على زر ظهر للتو تحت الإصبع.
+   */
+  const SCREEN_ACTIONS = new Set(['enter', 'open-round', 'next-round', 'undo', 'to-tricks', 'to-bids', 'save-round',
+    'confirm-yes', 'standings', 'dismiss', 'close-round']);
+  let lastTap = { x: 0, y: 0 };
+  let switched = { x: 0, y: 0, time: -Infinity };
+
+  function screenChanged() {
+    switched = { ...lastTap, time: performance.now() };
+  }
+
+  function isRepeatTap(event) {
+    return event.detail > 0 && performance.now() - switched.time < 400
+      && Math.hypot(event.clientX - switched.x, event.clientY - switched.y) < 48;
+  }
+
   document.addEventListener('click', (event) => {
+    if (isRepeatTap(event)) {
+      event.preventDefault();
+      return;
+    }
+    lastTap = { x: event.clientX, y: event.clientY };
+    if (event.target.closest('button, dialog') && sync()) {
+      event.preventDefault();
+      return;
+    }
     // الضغط خارج النافذة يغلقها.
     if (event.target instanceof HTMLDialogElement) {
       const box = event.target.getBoundingClientRect();
@@ -759,7 +896,9 @@
       return;
     }
     const el = event.target.closest('[data-act]');
-    if (el && !el.disabled) actions[el.dataset.act](el.dataset, el);
+    if (!el || el.disabled) return;
+    actions[el.dataset.act](el.dataset, el);
+    if (SCREEN_ACTIONS.has(el.dataset.act)) screenChanged();
   });
 
   roundModal.addEventListener('cancel', (event) => {
@@ -770,8 +909,25 @@
     } else closeSheet();
   });
 
+  // زر «التالي» في لوحة المفاتيح ينتقل إلى الاسم التالي، ولا يبدأ المباراة.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('.name-field input[type="text"]')) return;
+    event.preventDefault();
+    const fields = [...event.target.form.querySelectorAll('input[type="text"]')];
+    const next = fields[fields.indexOf(event.target) + 1];
+    if (next) next.focus();
+    else event.target.blur();
+  });
+
+  window.addEventListener('storage', sync);
+  window.addEventListener('pageshow', sync);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync();
+  });
+
   document.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (sync()) return;
     const form = event.target;
     const names = readNames(form);
     if (!names) return;
@@ -786,8 +942,14 @@
     }
     save();
     render();
+    screenChanged();
   });
 
-  if (state && !R.computeMatch(state.rounds).finished) ensureOpenRound();
   render();
+  if (entered && state) restoreEdit();
+
+  // يحفظ ملفات التطبيق في الهاتف ليفتح بدون إنترنت.
+  try {
+    if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } catch { /* المتصفح لا يسمح، والتطبيق يعمل عاديًا مع الإنترنت */ }
 })();

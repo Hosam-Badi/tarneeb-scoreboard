@@ -5,13 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>سجل الطرنيب</title>
   <meta name="description" content="تطبيق لتسجيل نقاط الطرنيب لأربعة لاعبين">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="طرنيب: سجل النقاط">
+  <meta property="og:description" content="سجّلوا نقاط الطرنيب لأربعة لاعبين من هاتف واحد.">
+  <meta property="og:url" content="https://hosam-badi.github.io/tarneeb-scoreboard/">
+  <meta property="og:image" content="https://hosam-badi.github.io/tarneeb-scoreboard/img/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ar">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="apple-mobile-web-app-title" content="طرنيب">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#d0203d" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#a81b35" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="img/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="preload" href="fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=2.4">
+  <link rel="stylesheet" href="css/style.css?v=3.0">
 </head>
 <body>
   <!-- أيقونات التطبيق بنمط واحد -->
@@ -25,6 +36,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-down-line" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 6l8 12H4z"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 18L4 6h16z"/></symbol>
   </svg>
@@ -40,6 +52,7 @@
   <!-- اختيار من يأخذ -5. عنصر dialog يظهر دائمًا فوق النافذة السابقة. -->
   <dialog id="modalHeartTransfer" class="popup" aria-labelledby="heartTitle"></dialog>
 
+  <dialog id="modalDealer" class="popup" aria-labelledby="dealerTitle"></dialog>
   <dialog id="modalNames" class="popup" aria-labelledby="namesTitle"></dialog>
   <dialog id="modalShare" class="popup" aria-labelledby="shareTitle"></dialog>
   <dialog id="modalConfirm" class="popup" aria-labelledby="confirmTitle"></dialog>
@@ -47,7 +60,7 @@
   <div id="toast" role="status" aria-live="polite" popover="manual"></div>
   <noscript>يحتاج التطبيق إلى تفعيل JavaScript في المتصفح.</noscript>
 
-  <script src="js/rules.js?v=2.4"></script>
-  <script src="js/app.js?v=2.4"></script>
+  <script src="js/rules.js?v=3.0"></script>
+  <script src="js/app.js?v=3.0"></script>
 </body>
 </html>
