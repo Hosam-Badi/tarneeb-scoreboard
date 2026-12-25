@@ -3,6 +3,7 @@
 
   const R = window.Rules;
   const { IDS } = R;
+  const LOGO = '<img src="strawberry.svg" alt="" width="28" height="31">';
   const STORAGE_KEY = 'tarneeb-scoreboard';
 
   const $ = (id) => document.getElementById(id);
@@ -63,6 +64,15 @@
   const name = (id) => `<bdi>${esc(state.players[id].name)}</bdi>`;
   const signed = (n) => `<bdi dir="ltr">${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}</bdi>`;
   const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
+
+  const ico = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const minus5 = '<bdi dir="ltr">−5</bdi>';
+
+  /** دائرة بلون ثابت لكل لاعب، فيها أول حرف من اسمه (بعد «ال») أو رقمه. */
+  function avatar(id, text) {
+    const letter = text || (/^اللاعب \d$/.test(state.players[id].name) ? id + 1 : [...state.players[id].name.replace(/^ال(?=\S{2})/, '')][0]);
+    return `<span class="avatar p${id}" aria-hidden="true">${esc(letter)}</span>`;
+  }
 
   function points(n) {
     if (n === 1) return 'نقطة واحدة';
@@ -151,7 +161,7 @@
     const match = R.computeMatch(state.rounds);
     app.innerHTML = `
       <header class="top">
-        <h1>سجل الطرنيب</h1>
+        <h1>${LOGO}سجل الطرنيب</h1>
         <div class="top-actions">
           <button class="quiet" data-act="names">الأسماء</button>
           <button class="quiet" data-act="new-game">مباراة جديدة</button>
@@ -167,14 +177,14 @@
   function splashPage() {
     const playing = state && R.computeMatch(state.rounds).counted > 0 && !R.computeMatch(state.rounds).finished;
     return `
-      <img src="strawberry.svg" alt="" width="120" height="132">
+      <div class="disc"><img src="strawberry.svg" alt="" width="120" height="132"></div>
       <h1 dir="ltr">tarneeb-scoreboard</h1>
       <button class="primary" data-act="enter">${playing ? 'أكمل المباراة' : 'ابدأ'}</button>`;
   }
 
   function setupPage() {
     return `
-      <header class="top"><h1>سجل الطرنيب</h1></header>
+      <header class="top"><h1>${LOGO}سجل الطرنيب</h1></header>
       <form class="setup" data-form="setup" novalidate>
         <h2>من يلعب؟</h2>
         <p>اكتب الأسماء بترتيب الجلوس، واختر من يوزّع أولًا.</p>
@@ -188,6 +198,7 @@
   function nameFields(names, withDealer) {
     return `<div class="name-fields">${IDS.map((id) => `
       <div class="name-field">
+        ${avatar(id, id + 1)}
         <input type="text" name="name${id}" value="${esc(names[id])}" placeholder="اللاعب ${id + 1}"
           aria-label="اسم اللاعب ${id + 1}" maxlength="20" autocomplete="off" enterkeyhint="${id < 3 ? 'next' : 'done'}">
         ${withDealer ? `<label class="dealer-pick"><input type="radio" name="dealer" value="${id}" ${id === 0 ? 'checked' : ''}><span>يوزّع</span></label>` : ''}
@@ -206,17 +217,29 @@
     return '';
   }
 
+  /** سهم يبيّن من صعد أو نزل في الترتيب بعد آخر جولة. */
+  function movement(id, rank, previous) {
+    const old = previous.find((p) => p.id === id).rank;
+    if (old === rank) return '';
+    return old > rank
+      ? `<span class="move up">${ico('up')}<span class="sr">صعد</span></span>`
+      : `<span class="move down">${ico('down')}<span class="sr">نزل</span></span>`;
+  }
+
   /** lastRound: إذا أُعطيت، تظهر نقاط هذه الجولة بجانب المجموع. */
   function standings(match, lastRound) {
+    const previous = lastRound && match.counted > 1 ? ranking(match.before[match.counted - 1]) : null;
     const { kingId, tied } = R.kingStatus(match.totals);
     const rows = ranking(match.totals).map(({ id, total, rank }) => {
       const king = id === kingId;
-      return `<li class="lane ${king ? 'is-king' : ''}">
+      return `<li class="lane p${id} ${king ? 'is-king' : ''}" data-player="${id}">
         <div class="lane-head">
           <span class="rank" aria-label="المركز ${rank}">${rank}</span>
+          ${avatar(id)}
           <span class="lane-name">${name(id)}</span>
-          ${king ? '<span class="king">👑 الملك</span>' : ''}
-          ${tied.includes(id) ? '<span class="king tied" title="تعادل على أعلى مجموع، لا يوجد ملك">⚔️ تعادل</span>' : ''}
+          ${previous ? movement(id, rank, previous) : ''}
+          ${king ? '<span class="king">' + ico('crown') + 'الملك</span>' : ''}
+          ${tied.includes(id) ? '<span class="king tied" title="تعادل على أعلى مجموع، لا يوجد ملك">' + ico('tie') + 'تعادل</span>' : ''}
           ${lastRound ? `<span class="lane-delta ${tone(R.roundDelta(lastRound, id))}" aria-label="نقاط الجولة">${signed(R.roundDelta(lastRound, id))}</span>` : ''}
           <strong class="lane-total" aria-label="${points(total)}">${total}</strong>
         </div>
@@ -246,9 +269,9 @@
 
   function marks(round, id) {
     let out = '';
-    if (round.penalties[id]) out += '<span title="عقوبة">💀</span>';
-    if (round.heartTransfer && round.heartTransfer.winnerId === id) out += '<span title="مكافأة القلب">❤️</span>';
-    if (round.heartTransfer && round.heartTransfer.targetId === id) out += '<span class="hit">❤️ <bdi dir="ltr">−5</bdi></span>';
+    if (round.penalties[id]) out += `<span class="mark-skull" title="عقوبة">${ico('skull')}<span class="sr">عقوبة</span></span>`;
+    if (round.heartTransfer && round.heartTransfer.winnerId === id) out += `<span class="mark-heart" title="مكافأة القلب">${ico('heart')}<span class="sr">مكافأة القلب</span></span>`;
+    if (round.heartTransfer && round.heartTransfer.targetId === id) out += `<span class="hit">${ico('heart')}${minus5}</span>`;
     return out;
   }
 
@@ -264,7 +287,7 @@
         const low = counted && R.isBelowMinimum(round, id, match.before[i]);
         return `<td><span class="delta ${tone(delta)}">${signed(delta)}</span>
           <span class="running">${counted ? match.after[i][id] : ''}</span>
-          <span class="marks">${marks(round, id)}${low ? '<span title="الطلب أقل من الحد الإجباري">⚠️</span>' : ''}</span></td>`;
+          <span class="marks">${marks(round, id)}${low ? `<span class="low-bid" title="الطلب أقل من الحد الإجباري">${ico('warn')}<span class="sr">الطلب أقل من الحد الإجباري</span></span>` : ''}</span></td>`;
       }).join('');
       const label = counted
         ? `<button data-act="open-round" data-index="${i}" aria-label="تعديل الجولة ${i + 1}">${i + 1}</button>`
@@ -277,7 +300,7 @@
       <h2>الجولات</h2>
       <p>نقاط كل جولة وتحتها المجموع. اضغط على جولة لتعديلها.</p>
       <table>
-        <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${name(id)}</th>`).join('')}</tr></thead>
+        <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${avatar(id)}${name(id)}</th>`).join('')}</tr></thead>
         <tbody>${rows}</tbody>
         <tfoot><tr><th scope="row">Σ<span class="sr"> المجموع</span></th>${match.totals.map((t) => `<td>${t}</td>`).join('')}</tr></tfoot>
       </table>${extra}
@@ -292,8 +315,8 @@
       <li>طلب 7 أو أكثر: يكسب ضعف طلبه أو يخسر ضعفه.</li>
       <li>طلب 1 وطلب 6 ممنوعان.</li>
       <li>أقل طلب إجباري: 3 من 17 نقطة، و4 من 22، و5 من 27.</li>
-      <li>💀 تخصم 5. و❤️ تعطي 5 للاعب وتخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
-      <li>👑 الملك هو صاحب أعلى مجموع من 17 نقطة. إذا تعادل لاعبان على القمة فلا يوجد ملك، وتظهر ⚔️ بجانب اسميهما.</li>
+      <li>العقوبة ${ico('skull')} تخصم 5. والقلب ${ico('heart')} يعطي 5 للاعب ويخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
+      <li>الملك ${ico('crown')} هو صاحب أعلى مجموع من 17 نقطة. إذا تعادل لاعبان على القمة فلا يوجد ملك، وتظهر علامة التعادل ${ico('tie')} بجانب اسميهما.</li>
       <li>المجموع لا ينزل تحت الصفر.</li>
       <li>من يصل إلى 31 أولًا يفوز. عند التعادل على القمة تُلعب جولة إضافية.</li>
     </ul></details>`;
@@ -328,12 +351,12 @@
       <header class="sheet-head">
         <h2 id="roundTitle">الجولة ${draft.roundNumber}: ${isBids ? 'الطلبات' : 'الأكلات والنقاط'}</h2>
         <button class="show-standings" data-act="standings" data-key="standings">الترتيب</button>
-        <button class="icon" data-act="close-round" data-key="close" aria-label="إغلاق">×</button>
+        <button class="icon" data-act="close-round" data-key="close" aria-label="إغلاق">${ico('close')}</button>
       </header>
       <nav class="round-nav" aria-label="التنقل بين الجولات">
-        <button class="icon" data-act="go" data-step="-1" data-key="prev" aria-label="الجولة السابقة" ${index === 0 ? 'disabled' : ''}>→</button>
+        <button class="icon" data-act="go" data-step="-1" data-key="prev" aria-label="الجولة السابقة" ${index === 0 ? 'disabled' : ''}>${ico('right')}</button>
         <span>الموزّع: <b>${name(draft.dealerId)}</b></span>
-        <button class="icon" data-act="go" data-step="1" data-key="next" aria-label="الجولة التالية" ${index >= last ? 'disabled' : ''}>←</button>
+        <button class="icon" data-act="go" data-step="1" data-key="next" aria-label="الجولة التالية" ${index >= last ? 'disabled' : ''}>${ico('left')}</button>
       </nav>
       <div class="sheet-body">${draft.noBids ? '<p class="opening">الجولة الأولى بدون طلبات. سجّل أكلات كل لاعب، وكل أكلة بنقطة.</p>' : ''}${IDS.map((id) => (isBids ? bidRow(id, draft, totals) : trickRow(id, draft, totals))).join('')}</div>
       <footer class="sheet-foot">${isBids ? bidsFooter(draft, totals) : tricksFooter(draft, totals, editing)}</footer>`);
@@ -345,6 +368,7 @@
     const low = R.isBelowMinimum(round, id, totals);
     return `<section class="player">
       <div class="player-head">
+        ${avatar(id)}
         <h3>${name(id)}</h3>
         ${min ? `<span class="must">أقل طلب ${min}</span>` : ''}
         <span class="bid-total" aria-label="المجموع: ${points(totals[id])}"><b>${totals[id]}</b> ${points(totals[id]).includes(' ') && totals[id] > 2 ? points(totals[id]).split(' ')[1] : 'نقطة'}</span>
@@ -353,7 +377,7 @@
         ${R.ALLOWED_BIDS.map((n) => `<button data-act="bid" data-id="${id}" data-n="${n}" data-key="bid-${id}-${n}"
           aria-pressed="${bid === n}" ${R.isBidAllowed(n, totals[id]) ? '' : 'disabled'}>${n}</button>`).join('')}
       </div>
-      ${low ? `<p class="warn">⚠️ الطلب ${bid} أقل من الحد الإجباري ${min}.</p>` : ''}
+      ${low ? `<p class="warn">${ico('warn')} الطلب ${bid} أقل من الحد الإجباري ${min}.</p>` : ''}
     </section>`;
   }
 
@@ -377,21 +401,22 @@
     const picking = sheet.picker === id;
     return `<section class="player">
       <div class="player-head">
+        ${avatar(id)}
         <h3>${name(id)}</h3>
-        <button class="mod skull" data-act="skull" data-id="${id}" data-key="skull-${id}" aria-pressed="${round.penalties[id]}" aria-label="عقوبة −5 على ${plain}"><span>💀</span></button>
-        <button class="mod heart" data-act="heart" data-id="${id}" data-key="heart-${id}" aria-pressed="${winner}" aria-label="مكافأة القلب +5 لـ ${plain}"><span>❤️</span></button>
+        <button class="mod skull" data-act="skull" data-id="${id}" data-key="skull-${id}" aria-pressed="${round.penalties[id]}" aria-label="عقوبة −5 على ${plain}">${ico('skull')}</button>
+        <button class="mod heart" data-act="heart" data-id="${id}" data-key="heart-${id}" aria-pressed="${winner}" aria-label="مكافأة القلب +5 لـ ${plain}">${ico('heart')}</button>
         <output class="points ${tone(delta)}" aria-label="نقاط الجولة">${delta === null ? '؟' : signed(delta)}</output>
       </div>
       <div class="player-tricks">
         <div class="pills">
-          <span class="pill">${bid === null ? 'بدون طلب' : `الطلب ${bid}`}${R.isBelowMinimum(round, id, totals) ? ' ⚠️' : ''}</span>
-          ${target ? '<span class="pill hit">❤️ <bdi dir="ltr">−5</bdi></span>' : ''}
+          <span class="pill">${bid === null ? 'بدون طلب' : `الطلب ${bid}`}${R.isBelowMinimum(round, id, totals) ? ` ${ico('warn')}` : ''}</span>
+          ${target ? `<span class="pill hit">${ico('heart')}${minus5}</span>` : ''}
         </div>
         <div class="stepper" role="group" aria-label="أكلات ${plain}">
           <button data-act="trick" data-id="${id}" data-step="-1" data-key="dec-${id}" aria-label="أنقص" ${tricks === 0 ? 'disabled' : ''}>−</button>
           <button class="count" data-act="pick" data-id="${id}" data-key="count-${id}" aria-expanded="${picking}" aria-label="${tricks} أكلة، اضغط للاختيار">${tricks}</button>
           <button data-act="trick" data-id="${id}" data-step="1" data-key="inc-${id}" aria-label="زد" ${tricks === 13 ? 'disabled' : ''}>+</button>
-          ${round.noBids ? '' : `<button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>✅</button>`}
+          ${round.noBids ? '' : `<button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>${ico('check')}</button>`}
         </div>
       </div>
       ${picking ? `<div class="picker" role="group" aria-label="اختر عدد أكلات ${plain}">
@@ -410,7 +435,7 @@
       under: `أقل بـ ${gap}`,
     }[check.reason];
     return `<p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
-        ${total === 13 ? '' : '⚠️ '}مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b>${why ? `<span>${why}</span>` : ''}</p>
+        ${ico(total === 13 ? 'check' : 'warn')}<span>مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b></span>${why ? `<span>${why}</span>` : ''}</p>
       <div class="foot-buttons">
         ${round.noBids ? '' : '<button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>'}
         <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ وعرض الترتيب'}</button>
@@ -476,12 +501,39 @@
     roundModal.close();
     window.scrollTo(0, 0);
     if (editing && !match.finished) toast(`حُفظ تعديل الجولة ${index + 1}`);
-    else showStandings();
+    else showStandings(!editing);
   }
 
   /* ---------- صفحة الترتيب ---------- */
 
-  function showStandings() {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  /** يحرك اللاعبين من ترتيبهم قبل الجولة إلى ترتيبهم بعدها. */
+  function animateStandings(match) {
+    if (calm.matches) return;
+    const before = match.before[match.counted - 1];
+    const old = ranking(before).map((p) => p.id);
+    const lanes = [...standingsModal.querySelectorAll('.lane')];
+    const tops = lanes.map((lane) => lane.offsetTop);
+    const timing = { duration: 700, delay: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' };
+    lanes.forEach((lane, i) => {
+      const id = Number(lane.dataset.player);
+      const shift = tops[old.indexOf(id)] - tops[i];
+      if (shift) lane.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], timing);
+      const fill = lane.querySelector('.fill');
+      fill.animate([{ inlineSize: `${Math.min(100, (before[id] / R.WIN_AT) * 100)}%` }, { inlineSize: fill.style.inlineSize }], timing);
+    });
+    if (match.finished) {
+      const rain = document.createElement('div');
+      rain.className = 'rain';
+      rain.innerHTML = Array.from({ length: 14 }, (_, i) =>
+        `<img src="strawberry.svg" alt="" style="--x:${(i * 37) % 100}%;--d:${(i * 53) % 90}0ms;--s:${18 + ((i * 7) % 5) * 5}px">`).join('');
+      standingsModal.append(rain);
+      setTimeout(() => rain.remove(), 4000);
+    }
+  }
+
+  function showStandings(animate) {
     const match = R.computeMatch(state.rounds);
     const { counted } = match;
     const next = openIndex();
@@ -493,7 +545,7 @@
     standingsModal.innerHTML = `
       <header class="sheet-head">
         <h2 id="standingsTitle">${counted ? `الترتيب بعد الجولة ${counted}` : 'الترتيب'}</h2>
-        <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button>
       </header>
       <div class="sheet-body">
         ${resultBanner(match)}
@@ -502,6 +554,7 @@
       </div>
       <footer class="sheet-foot">${button}</footer>`;
     standingsModal.showModal();
+    if (animate === true) animateStandings(match);
   }
 
   function undo() {
@@ -544,7 +597,7 @@
       // إذا منع المتصفح النسخ يظهر النص محددًا لينسخه المستخدم.
       shareModal.innerHTML = `
         <header class="sheet-head"><h2 id="shareTitle">انسخ النتيجة</h2>
-          <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button></header>
+          <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
         <p>منع المتصفح النسخ التلقائي. اضغط مطولًا على النص وانسخه.</p>
         <textarea readonly rows="7" aria-label="نص النتيجة">${esc(text)}</textarea>`;
       shareModal.showModal();
@@ -563,10 +616,10 @@
     }
     heartModal.innerHTML = `
       <header class="sheet-head"><h2 id="heartTitle">مكافأة القلب (${signed(5)}) لـ ${name(id)}</h2>
-        <button class="icon" data-act="dismiss" aria-label="إغلاق">×</button></header>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
       <p>اختر اللاعب الذي يأخذ ${signed(-5)} في هذه الجولة:</p>
       <div class="choices">${IDS.filter((other) => other !== id).map((other) => `
-        <button data-act="heart-target" data-winner="${id}" data-id="${other}">${name(other)}<span>${signed(-5)}</span></button>`).join('')}</div>
+        <button data-act="heart-target" data-winner="${id}" data-id="${other}">${avatar(other)}${name(other)}<span class="cost">${signed(-5)}</span></button>`).join('')}</div>
       <button class="secondary" data-act="dismiss">إلغاء</button>`;
     heartModal.showModal();
   }
@@ -605,7 +658,7 @@
     namesModal.innerHTML = `
       <form data-form="names" novalidate>
         <header class="sheet-head"><h2 id="namesTitle">أسماء اللاعبين</h2>
-          <button class="icon" type="button" data-act="dismiss" aria-label="إغلاق">×</button></header>
+          <button class="icon" type="button" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
         ${nameFields(state.players.map((p) => p.name), false)}
         <p class="error" role="alert"></p>
         <button class="primary" type="submit">حفظ الأسماء</button>
