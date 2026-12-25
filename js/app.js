@@ -3,7 +3,7 @@
 
   const R = window.Rules;
   const { IDS } = R;
-  const LOGO = '<img src="strawberry.svg" alt="" width="28" height="31">';
+  const LOGO = '<img src="img/mascot.webp" alt="" width="40" height="40">';
   const STORAGE_KEY = 'tarneeb-scoreboard';
 
   const $ = (id) => document.getElementById(id);
@@ -177,7 +177,7 @@
   function splashPage() {
     const playing = state && R.computeMatch(state.rounds).counted > 0 && !R.computeMatch(state.rounds).finished;
     return `
-      <div class="disc"><img src="strawberry.svg" alt="" width="120" height="132"></div>
+      <img class="logo" src="img/logo.webp" alt="شعار Strawberry Tarneeb" width="720" height="720">
       <h1 dir="ltr">tarneeb-scoreboard</h1>
       <button class="primary" data-act="enter">${playing ? 'أكمل المباراة' : 'ابدأ'}</button>`;
   }
@@ -209,7 +209,8 @@
     const top = Math.max(...match.totals);
     if (match.finished) {
       return `<section class="banner win" role="status">
-        <h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${roundsText(match.counted)}</p></section>`;
+        <img src="img/mascot.webp" alt="" width="72" height="72">
+        <div><h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${roundsText(match.counted)}</p></div></section>`;
     }
     if (match.tie) {
       return `<section class="banner" role="status"><h2>تعادل عند ${top}</h2><p>العبوا جولة إضافية حتى يتقدم لاعب واحد.</p></section>`;

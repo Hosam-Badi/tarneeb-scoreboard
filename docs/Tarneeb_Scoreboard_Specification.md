@@ -122,7 +122,7 @@ A player's cumulative total score **at the start of a round** (before that round
 The interface is mobile-first (tested down to `375px` viewport width with zero horizontal overflow) and consists of four core components. The whole interface is in Arabic and laid out right-to-left (see *E. Arabic Interface*).
 
 ### Start Screen
-* Shown when the link is opened: a strawberry logo, `tarneeb-scoreboard` beneath it, and one button. Refreshing the same tab after entering does not show it again.
+* Shown when the link is opened: the official Strawberry Tarneeb logo (`img/logo.webp`), `tarneeb-scoreboard` beneath it, and one button. Refreshing the same tab after entering does not show it again.
 * The button reads `ابدأ`, or `أكمل المباراة` when a match with saved rounds is in progress.
 
 ### A. Vertical Live Standings
@@ -241,8 +241,10 @@ All match data persists locally in the browser via `localStorage` so refreshing 
 
 ---
 
-## 5. Reference Visual Themes (Optional for Redesign)
+## 5. Visual Identity
 
-The existing scoreboards use two dark-mode themes that can either be matched or replaced with a new palette:
-* **Midnight Royale (Private):** Deep navy/slate backgrounds, gold accent borders, champagne highlights.
-* **Graphite & Electric Blue (Public):** Charcoal/graphite surfaces with electric blue primary actions and accents.
+* **Logo:** The official Strawberry Tarneeb badge. The full badge is on the start screen. The crowned strawberry from it is used in the page header, the winner banner, and the app icon.
+* **Colors:** Strawberry red for headers, leaf green for primary actions and gains, gold for the King and the winner. Light and dark versions follow the device setting.
+* **Player Colors:** Each player has one fixed color, shown with the first letter of their name everywhere they appear.
+* **Icons:** Skull, heart, crown, tie, check, and warning are drawn in one style in `index.html`. The emoji in this document are references only, except in the copied result text.
+* **Motion:** After a round is saved, players move from their old rank to the new one and strawberries fall when the match is won. All motion is off when the device asks for reduced motion.
