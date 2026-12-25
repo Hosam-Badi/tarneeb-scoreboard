@@ -102,8 +102,9 @@ body:not(.splash)::before { content: ''; position: absolute; z-index: -1; inset:
 .splash { background: var(--seeds) var(--brand); color: #fff; }
 .splash::before { content: ''; position: absolute; inset: 0 0 auto; block-size: 92px; background: url(../leaves.svg) 50% 0 / 104px 92px repeat-x; }
 .splash #app { min-block-size: 100vh; min-block-size: 100dvh; align-content: center; justify-items: center; gap: 0; text-align: center; }
-.logo { inline-size: min(88vw, 380px, 54vh); block-size: auto; aspect-ratio: 1; margin-block-start: 64px; }
-.splash h1 { margin-block: 12px 24px; font-size: 1.375rem; line-height: 1.2; white-space: nowrap; }
+.logo { inline-size: min(40vw, 176px, 24vh); block-size: auto; margin-block-start: 72px; }
+.word { inline-size: min(66vw, 290px, 42vh); block-size: auto; margin-block-start: 20px; }
+.splash h1 { margin-block: 8px 32px; font-size: 1.125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .splash .primary { inline-size: min(100%, 280px); min-block-size: 56px; background: #fff; color: #b5142f; font-size: 1.25rem; }
 
 /* الأزرار */
@@ -126,13 +127,12 @@ body:not(.splash)::before { content: ''; position: absolute; z-index: -1; inset:
 
 .top { display: flex; align-items: center; justify-content: space-between; min-block-size: 44px; color: #fff; }
 .top h1 { display: flex; align-items: center; gap: 8px; }
-.top h1 img { border: 2px solid var(--gold); border-radius: 50%; }
 .top .quiet { color: inherit; }
 .top-actions { display: flex; margin-inline-end: -8px; }
 
 .banner { padding: 12px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .banner.win { display: flex; align-items: center; gap: 12px; background: var(--gold); border-color: var(--gold); color: #2b1d00; }
-.banner.win img { flex: none; border-radius: 50%; }
+.banner.win img { flex: none; }
 .banner.win h2 { font-size: 1.5rem; font-weight: 800; }
 
 /* الترتيب: سباق إلى 31 */
@@ -148,7 +148,7 @@ body:not(.splash)::before { content: ''; position: absolute; z-index: -1; inset:
 .track { block-size: 8px; margin-block-start: 8px; border-radius: 4px; background: var(--line); }
 .fill { position: relative; display: block; block-size: 100%; border-radius: 4px; background: var(--player); }
 /* فراولة كل لاعب تتقدم نحو 31 */
-.fill::after { content: ''; position: absolute; inset-block-start: -9px; inset-inline-end: -11px; inline-size: 22px; block-size: 24px; background: url(../strawberry.svg) center / contain no-repeat; }
+.fill::after { content: ''; position: absolute; inset-block-start: -11px; inset-inline-end: -11px; inline-size: 22px; block-size: 27px; background: url(../img/logo.svg) center / contain no-repeat; }
 .move { flex: none; font-size: .6875rem; }
 .scale { position: relative; block-size: 20px; margin: 4px 15px 0; color: var(--muted); font-size: .8125rem; }
 .scale span { position: absolute; inset-inline-start: calc(var(--at) / 31 * 100%); transform: translateX(50%); }
