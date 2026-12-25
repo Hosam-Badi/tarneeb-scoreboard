@@ -163,7 +163,13 @@
       return round;
     });
     if (!rounds.length) rounds.push(createRound(1, firstDealer));
-    return { players, rounds };
+    return {
+      // رقم المباراة يربطها بسجل المباريات.
+      id: typeof raw.id === 'string' && raw.id ? raw.id : null,
+      unlisted: raw.unlisted === true,
+      players,
+      rounds,
+    };
   }
 
   const api = {

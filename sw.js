@@ -1,12 +1,13 @@
 /* يحفظ ملفات التطبيق في الهاتف ليفتح بدون إنترنت.
    عند كل إصدار جديد غيّر VERSION هنا ورقم ?v= في index.html معًا. */
-const VERSION = '4.0';
+const VERSION = '5.0';
 const CACHE = `tarneeb-${VERSION}`;
 const HOME = new URL('./', self.location).href;
 const FILES = [
   './',
   `css/style.css?v=${VERSION}`,
   `js/rules.js?v=${VERSION}`,
+  `js/log.js?v=${VERSION}`,
   `js/share.js?v=${VERSION}`,
   `js/app.js?v=${VERSION}`,
   'fonts/baloo-bhaijaan-2-arabic-wght-normal.woff2',

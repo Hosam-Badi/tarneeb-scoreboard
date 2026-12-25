@@ -6,6 +6,8 @@
   const LOGO = '<img src="img/logo-on-red.svg" alt="" width="32" height="39">';
   const STORAGE_KEY = 'tarneeb-scoreboard';
   const EDIT_KEY = `${STORAGE_KEY}-edit`;
+  const LOG_KEY = `${STORAGE_KEY}-log`;
+  const Log = window.MatchLog;
 
   const $ = (id) => document.getElementById(id);
   const app = $('app');
@@ -15,6 +17,7 @@
   const dealerModal = $('modalDealer');
   const namesModal = $('modalNames');
   const shareModal = $('modalShare');
+  const logModal = $('modalLog');
   const confirmModal = $('modalConfirm');
   const toastEl = $('toast');
 
@@ -34,6 +37,7 @@
       stored = localStorage.getItem(STORAGE_KEY);
       const loaded = R.hydrate(JSON.parse(stored));
       if (loaded && !R.computeMatch(loaded.rounds).finished) ensureOpenRound(loaded.rounds);
+      if (loaded && !loaded.id) loaded.id = newId();
       return loaded;
     } catch {
       return null;
@@ -42,13 +46,53 @@
 
   function save() {
     try {
+      if (state && !R.computeMatch(state.rounds).finished) state.unlisted = false;
       const text = state ? JSON.stringify({ ...state, currentRound: openIndex() + 1 }) : null;
       if (text) localStorage.setItem(STORAGE_KEY, text);
       else localStorage.removeItem(STORAGE_KEY);
       stored = text;
+      recordMatch();
     } catch {
       toast('تعذر حفظ المباراة في هذا المتصفح. لا تغلق الصفحة.');
     }
+  }
+
+  function newId() {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function readLog() {
+    try {
+      return Log.parse(localStorage.getItem(LOG_KEY));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * يطابق السجل مع المباراة الحالية بعد كل حفظ: المباراة المنتهية تُضاف أو تتحدّث،
+   * وإذا عادت مفتوحة بعد تراجع أو تعديل تُرفع من السجل حتى تنتهي من جديد.
+   */
+  function recordMatch() {
+    if (!state) return;
+    const match = R.computeMatch(state.rounds);
+    const list = readLog();
+    if (!match.finished) {
+      if (list.some((entry) => entry.id === state.id)) writeLog(Log.remove(list, state.id));
+      return;
+    }
+    if (state.unlisted) return;
+    writeLog(Log.put(list, {
+      id: state.id,
+      endedAt: new Date().toISOString(),
+      rounds: match.counted,
+      winner: match.winnerId,
+      players: IDS.map((id) => ({ name: state.players[id].name, total: match.totals[id] })),
+    }));
+  }
+
+  function writeLog(list) {
+    localStorage.setItem(LOG_KEY, JSON.stringify(list));
   }
 
   /** إذا تغيرت المباراة في نافذة أخرى تُعرض أحدث نسخة، حتى لا تكتب النسخة القديمة فوقها. */
@@ -233,6 +277,7 @@
       ${resultBanner(match, true)}
       ${standings(match)}
       ${history(match)}
+      ${logLink()}
       ${rulesHint()}
       ${playBar(match)}`;
   }
@@ -254,6 +299,7 @@
         <p class="error" role="alert"></p>
         <button class="primary" type="submit">ابدأ المباراة</button>
       </form>
+      ${logLink()}
       ${rulesHint()}`;
   }
 
@@ -370,6 +416,11 @@
         <tfoot><tr><th scope="row">Σ<span class="sr"> المجموع</span></th>${match.totals.map((t) => `<td>${t}</td>`).join('')}</tr></tfoot>
       </table>${extra}
     </section>`;
+  }
+
+  function logLink() {
+    const count = readLog().length;
+    return `<button class="log-link" data-act="log"><span>سجل المباريات</span>${count ? `<b>${count}</b>` : ''}${ico('left')}</button>`;
   }
 
   function rulesHint() {
@@ -709,6 +760,73 @@
     toast(`أُعيد فتح الجولة ${index + 1}`);
   }
 
+  /* ---------- سجل المباريات ---------- */
+
+  function matchesText(n) {
+    if (n === 1) return 'مباراة واحدة';
+    if (n === 2) return 'مباراتين';
+    return `${n} ${n <= 10 ? 'مباريات' : 'مباراة'}`;
+  }
+
+  const dayText = (iso) => new Intl.DateTimeFormat('ar-LY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+
+  function renderLog() {
+    const list = readLog();
+    const scroller = logModal.querySelector('.sheet-body');
+    const top = scroller ? scroller.scrollTop : 0;
+    const wins = Log.tally(list).map((player) => `
+      <li><span class="lane-name" dir="auto">${esc(player.name)}</span>
+        <small>من ${matchesText(player.matches)}</small>
+        <strong aria-label="${player.wins} فوز">${player.wins}</strong></li>`).join('');
+    const past = list.map((entry) => `
+      <li class="past">
+        <div class="past-head">
+          <div><h3>فاز <bdi>${esc(entry.players[entry.winner].name)}</bdi></h3>
+            <p>${dayText(entry.endedAt)}، بعد ${roundsText(entry.rounds)}</p></div>
+          <button class="icon" data-act="delete-match" data-id="${esc(entry.id)}" aria-label="حذف مباراة ${dayText(entry.endedAt)}">${ico('trash')}</button>
+        </div>
+        <ul>${entry.players.map((player, i) => `<li class="${i === entry.winner ? 'first' : ''}"><span dir="auto">${esc(player.name)}</span><b>${player.total}</b></li>`).join('')}</ul>
+      </li>`).join('');
+    logModal.innerHTML = `
+      <header class="sheet-head"><h2 id="logTitle">سجل المباريات</h2>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
+      <div class="sheet-body">${list.length ? `
+        <section><h3 class="log-title">مرات الفوز</h3><ol class="final wins">${wins}</ol></section>
+        <section><h3 class="log-title">المباريات</h3><ol class="past-list">${past}</ol></section>` : `
+        <p>لا توجد مباريات بعد. ستُحفظ هنا نتيجة كل مباراة عند انتهائها.</p>`}
+      </div>`;
+    logModal.querySelector('.sheet-body').scrollTop = top;
+  }
+
+  function showLog() {
+    logModal.innerHTML = '';
+    renderLog();
+    logModal.showModal();
+  }
+
+  function deleteMatch(id) {
+    const entry = readLog().find((item) => item.id === id);
+    if (!entry) return;
+    ask({
+      title: 'هل تريد حذف هذه المباراة من السجل؟',
+      body: `فاز <bdi>${esc(entry.players[entry.winner].name)}</bdi>، ${dayText(entry.endedAt)}. ستُحذف أيضًا من مرات الفوز، ولا يمكن استرجاعها.`,
+      yes: 'احذف المباراة',
+      no: 'إلغاء',
+      onYes: () => {
+        try {
+          writeLog(Log.remove(readLog(), id));
+        } catch { /* لا يوجد تخزين، فلا يوجد ما يُحذف */ }
+        // المباراة المعروضة الآن لا تعود إلى السجل عند حفظ أي تغيير فيها.
+        if (state && state.id === id) {
+          state.unlisted = true;
+          save();
+        }
+        renderLog();
+        render();
+      },
+    });
+  }
+
   /* ---------- مشاركة النتيجة ---------- */
 
   /** تُرسم الصورة عند فتح شاشة الفوز، لأن آيفون يسمح بالمشاركة بعد الضغط مباشرة فقط. */
@@ -718,7 +836,7 @@
     ready.promise = window.ResultImage.create({
       winner: state.players[match.winnerId].name,
       summary: winSummary(match),
-      date: new Intl.DateTimeFormat('ar-LY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
+      date: dayText((readLog().find((entry) => entry.id === state.id) || { endedAt: new Date() }).endedAt),
       rows: ranking(match.totals).map(({ id, total, rank }) => ({
         player: id, rank, total, name: state.players[id].name, letter: String(initial(id)), isWinner: id === match.winnerId,
       })),
@@ -850,9 +968,11 @@
   }
 
   function newGame() {
+    const { finished } = R.computeMatch(state.rounds);
+    const listed = readLog().some((entry) => entry.id === state.id);
     ask({
       title: 'هل تريد بدء مباراة جديدة؟',
-      body: 'ستُحذف نقاط المباراة الحالية.',
+      body: finished && listed ? 'نتيجة هذه المباراة محفوظة في سجل المباريات.' : 'ستُحذف نقاط المباراة الحالية.',
       yes: 'ابدأ مباراة جديدة',
       no: 'إلغاء',
       onYes: () => {
@@ -948,6 +1068,8 @@
     },
     'save-round': requestSave,
     standings: showStandings,
+    log: showLog,
+    'delete-match': (d) => deleteMatch(d.id),
     share: shareResult,
     'share-image': shareImage,
     'next-round': (d) => {
@@ -982,7 +1104,7 @@
    * حتى لا تضغط على زر ظهر للتو تحت الإصبع.
    */
   const SCREEN_ACTIONS = new Set(['enter', 'bid', 'open-round', 'next-round', 'undo', 'to-tricks', 'to-bids', 'save-round',
-    'confirm-yes', 'standings', 'dismiss', 'close-round']);
+    'confirm-yes', 'standings', 'dismiss', 'close-round', 'log']);
   let lastTap = { x: 0, y: 0 };
   let switched = { x: 0, y: 0, time: -Infinity };
 
@@ -1056,6 +1178,7 @@
       namesModal.close();
     } else {
       state = {
+        id: newId(),
         players: names.map((value, id) => ({ id, name: value })),
         rounds: [R.createRound(1, Number(form.elements.dealer.value))],
       };
@@ -1065,6 +1188,8 @@
     screenChanged();
   });
 
+  // مباراة بدأت قبل إضافة السجل: يُحفظ رقمها الجديد، وإذا كانت منتهية تُسجّل.
+  if (state && !stored.includes(`"id":"${state.id}"`)) save();
   render();
   if (entered && state) restoreEdit();
 

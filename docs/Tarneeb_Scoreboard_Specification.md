@@ -7,7 +7,7 @@ This specification documents the standalone, client-side Tarneeb scoreboard web 
 ## 1. Match Structure & Players
 
 * **Player Count:** Fixed 4 players per match. Names are customizable during match setup and editable without losing match structure.
-* **Match Length:** No fixed number of rounds. Rounds continue until one player leads alone with a cumulative total of **31 points or higher** (see *Match End & Winner*).
+* **Match Length:** Unlimited rounds. Rounds continue until one player leads alone with a cumulative total of **31 points or higher** (see *Match End & Winner*).
 * **Dealer Rotation:** Tracks and displays the active dealer for each round (e.g., `Dealer: Player 4`), rotating sequentially across the 4 players each round. In the current round, tapping the dealer's name opens a list to choose another dealer. Rotation continues from the chosen player, and saved rounds are not changed.
 * **Tricks Per Round:** Standard 13-trick Tarneeb deck distribution (`Total Tricks Played: X / 13`). A warning indicator (`⚠️`) displays whenever the sum is not equal to 13, and saving may ask for confirmation (see *Save Validation*).
 
@@ -203,9 +203,16 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 * `نسخ كنص` copies the final result as plain text ready for WhatsApp: the winner, the number of rounds, and all 4 players in rank order with their totals. A short message confirms the copy.
 * If the browser blocks copying, the text is shown selected so it can be copied by hand.
 
-### H. Undo & New Game Confirmation
+### H. Match Log
+* Every finished match is saved automatically with its date, number of rounds, and the final totals of all 4 players. The log opens from `سجل المباريات` on the main page and on the names page.
+* **Wins:** The top of the log lists each player with their number of wins and matches played. Spelling differences in hamza and vowel marks are ignored, so `أحمد` and `احمد` count as one player.
+* The log always follows the current match. If an undo or an edit reopens a finished match, its entry is removed until the match finishes again. Edits and renames update the entry.
+* A match can be deleted from the log after confirmation. The newest 300 matches are kept.
+* The log is stored only on the phone, under its own `localStorage` key (`tarneeb-scoreboard-log`), and is not affected by `New Game`.
+
+### I. Undo & New Game Confirmation
 * **Undo Last Round:** Removes the most recently saved round from the totals and reopens it with its bids, tricks, `💀`, and `❤️` intact, so it can be corrected and saved again. Pressing it again undoes the round before it. The button is disabled when no round is saved.
-* **New Game Confirmation:** `New Game` first asks `هل تريد بدء مباراة جديدة؟ ستُحذف نقاط المباراة الحالية.` Data is cleared only after the user confirms. Cancelling changes nothing.
+* **New Game Confirmation:** `New Game` first asks `هل تريد بدء مباراة جديدة؟ ستُحذف نقاط المباراة الحالية.` Data is cleared only after the user confirms. After a finished match, the message says that its result is saved in the log instead. Cancelling changes nothing.
 
 ---
 
