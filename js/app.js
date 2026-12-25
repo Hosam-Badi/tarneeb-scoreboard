@@ -122,10 +122,15 @@
   const ico = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const minus5 = '<bdi dir="ltr">−5</bdi>';
 
-  /** دائرة بلون ثابت لكل لاعب، فيها أول حرف من اسمه (بعد «ال») أو رقمه. */
+  /** أول حرف من الاسم (بعد «ال»)، أو رقم اللاعب إذا لم يُكتب اسمه. */
+  function initial(id) {
+    const { name: full } = state.players[id];
+    return /^اللاعب \d$/.test(full) ? id + 1 : [...full.replace(/^ال(?=\S{2})/, '')][0];
+  }
+
+  /** دائرة بلون ثابت لكل لاعب. */
   function avatar(id, text) {
-    const letter = text || (/^اللاعب \d$/.test(state.players[id].name) ? id + 1 : [...state.players[id].name.replace(/^ال(?=\S{2})/, '')][0]);
-    return `<span class="avatar p${id}" aria-hidden="true">${esc(letter)}</span>`;
+    return `<span class="avatar p${id}" aria-hidden="true">${esc(text || initial(id))}</span>`;
   }
 
   function points(n) {
@@ -225,11 +230,11 @@
           <button class="quiet" data-act="new-game">مباراة جديدة</button>
         </div>
       </header>
-      ${resultBanner(match)}
+      ${resultBanner(match, true)}
       ${standings(match)}
-      ${primaryAction(match)}
       ${history(match)}
-      ${rulesHint()}`;
+      ${rulesHint()}
+      ${playBar(match)}`;
   }
 
   function splashPage() {
@@ -262,12 +267,13 @@
       </div>`).join('')}</div>`;
   }
 
-  function resultBanner(match) {
+  function resultBanner(match, onMain) {
     const top = Math.max(...match.totals);
     if (match.finished) {
       return `<section class="banner win" role="status">
         <img src="img/logo.svg" alt="" width="52" height="64">
-        <div><h2>فاز ${name(match.winnerId)} بالمباراة</h2><p>${points(top)} بعد ${roundsText(match.counted)}</p></div></section>`;
+        <div><h2>فاز ${name(match.winnerId)}</h2><p>${points(top)} بعد ${roundsText(match.counted)}</p></div>
+        ${onMain ? '<button class="banner-button" data-act="standings">مشاركة</button>' : ''}</section>`;
     }
     if (match.tie) {
       return `<section class="banner" role="status"><h2>تعادل عند ${top}</h2><p>العبوا جولة إضافية حتى يتقدم لاعب واحد.</p></section>`;
@@ -310,19 +316,19 @@
     </section>`;
   }
 
-  function primaryAction(match) {
-    const undo = `<button class="secondary" data-act="undo" ${match.counted ? '' : 'disabled'}>تراجع عن آخر جولة</button>`;
+  /** الزر الرئيسي ثابت أسفل الشاشة، قريب من الإبهام. */
+  function playBar(match) {
     if (match.finished) {
-      return `<div class="actions"><button class="primary" data-act="share">نسخ النتيجة</button><button class="secondary" data-act="new-game">مباراة جديدة</button>${undo}</div>`;
+      return '<div class="play-bar"><button class="primary" data-act="new-game">مباراة جديدة</button></div>';
     }
     const index = openIndex();
     const round = state.rounds[index];
     const started = round.noBids ? R.trickTotal(round) > 0 : IDS.some((id) => round.bids[id] !== null);
-    return `<div class="actions">
+    return `<div class="play-bar">
       <button class="primary" data-act="open-round" data-index="${index}">
         <span>${started ? 'أكمل' : 'سجّل'} الجولة ${round.roundNumber}</span>
         <small>الموزّع: ${name(round.dealerId)}</small>
-      </button>${undo}</div>`;
+      </button></div>`;
   }
 
   function marks(round, id) {
@@ -344,7 +350,8 @@
         const delta = R.roundDelta(round, id);
         const low = counted && R.isBelowMinimum(round, id, match.before[i]);
         return `<td><span class="delta ${tone(delta)}">${signed(delta)}</span>
-          <span class="running">${counted ? match.after[i][id] : ''}</span>
+          <span class="played">${round.noBids ? '' : `<span>طلب ${round.bids[id]}</span> `}<span>أخذ ${round.tricks[id]}</span></span>
+          ${counted ? `<span class="running"><span class="sr">المجموع </span>${match.after[i][id]}</span>` : ''}
           <span class="marks">${marks(round, id)}${low ? `<span class="low-bid" title="الطلب أقل من الحد الإجباري">${ico('warn')}<span class="sr">الطلب أقل من الحد الإجباري</span></span>` : ''}</span></td>`;
       }).join('');
       const label = counted
@@ -355,8 +362,8 @@
     const extra = saved.length > match.counted
       ? '<p class="note">الجولات الباهتة محفوظة، لكنها لا تُحسب لأن المباراة انتهت قبلها.</p>' : '';
     return `<section class="history">
-      <h2>الجولات</h2>
-      <p>نقاط كل جولة وتحتها المجموع. اضغط على جولة لتعديلها.</p>
+      <div class="history-head"><h2>الجولات</h2><button class="quiet" data-act="undo">تراجع عن آخر جولة</button></div>
+      <p>الرقم الأخير هو المجموع. اضغط على جولة لتعديلها.</p>
       <table>
         <thead><tr><th scope="col"><span class="sr">الجولة</span></th>${IDS.map((id) => `<th scope="col">${avatar(id)}<span class="col-name" dir="auto">${plainName(id)}</span></th>`).join('')}</tr></thead>
         <tbody>${rows}</tbody>
@@ -429,18 +436,29 @@
     const min = R.minBid(totals[id]);
     const bid = round.bids[id];
     const low = R.isBelowMinimum(round, id, totals);
+    const total = `<span class="bid-total" aria-label="المجموع: ${points(totals[id])}"><b>${totals[id]}</b> ${points(totals[id]).includes(' ') && totals[id] > 2 ? points(totals[id]).split(' ')[1] : 'نقطة'}</span>`;
+    const warning = low ? `<p class="warn">${ico('warn')} الطلب ${bid} أقل من الحد الإجباري ${min}.</p>` : '';
+    // بعد اختيار الطلب تنطوي الخانة إلى سطر واحد، والضغط عليها يفتحها للتغيير.
+    if (bid !== null && sheet.openBid !== id && !(low && !sheet.editing)) {
+      return `<section class="player done">
+        <button class="bid-row" data-act="open-bid" data-id="${id}" data-key="row-${id}" aria-expanded="false">
+          ${avatar(id)}<span class="bid-name" dir="auto">${plainName(id)}</span>
+          <span class="bid-chip">الطلب ${bid}</span>${total}${ico('down-line')}<span class="sr">اضغط لتغيير الطلب</span>
+        </button>${warning}
+      </section>`;
+    }
     return `<section class="player">
       <div class="player-head">
         ${avatar(id)}
         <h3 dir="auto">${plainName(id)}</h3>
         ${min ? `<span class="must">أقل طلب ${min}</span>` : ''}
-        <span class="bid-total" aria-label="المجموع: ${points(totals[id])}"><b>${totals[id]}</b> ${points(totals[id]).includes(' ') && totals[id] > 2 ? points(totals[id]).split(' ')[1] : 'نقطة'}</span>
+        ${total}
       </div>
       <div class="bids" role="group" aria-label="طلب ${esc(state.players[id].name)}">
         ${R.ALLOWED_BIDS.map((n) => `<button data-act="bid" data-id="${id}" data-n="${n}" data-key="bid-${id}-${n}"
           aria-pressed="${bid === n}" ${R.isBidAllowed(n, totals[id]) ? '' : 'disabled'}>${n}</button>`).join('')}
       </div>
-      ${low ? `<p class="warn">${ico('warn')} الطلب ${bid} أقل من الحد الإجباري ${min}.</p>` : ''}
+      ${warning}
     </section>`;
   }
 
@@ -588,6 +606,10 @@
   /** يحرك اللاعبين من ترتيبهم قبل الجولة إلى ترتيبهم بعدها. */
   function animateStandings(match) {
     if (calm.matches) return;
+    if (match.finished) {
+      strawberryRain();
+      return;
+    }
     const before = match.before[match.counted - 1];
     const old = ranking(before).map((p) => p.id);
     const lanes = [...standingsModal.querySelectorAll('.lane')];
@@ -602,25 +624,61 @@
       const fill = lane.querySelector('.fill');
       fill.animate([{ inlineSize: `${Math.min(100, (before[id] / R.WIN_AT) * 100)}%` }, { inlineSize: fill.style.inlineSize }], timing);
     });
-    if (match.finished) {
-      const rain = document.createElement('div');
-      rain.className = 'rain';
-      rain.innerHTML = Array.from({ length: 14 }, (_, i) =>
-        `<img src="img/logo.svg" alt="" style="--x:${(i * 37) % 100}%;--d:${(i * 53) % 90}0ms;--s:${18 + ((i * 7) % 5) * 5}px">`).join('');
-      standingsModal.append(rain);
-      setTimeout(() => rain.remove(), 4000);
-    }
+  }
+
+  function strawberryRain() {
+    const rain = document.createElement('div');
+    rain.className = 'rain';
+    rain.innerHTML = Array.from({ length: 14 }, (_, i) =>
+      `<img src="img/logo-on-red.svg" alt="" style="--x:${(i * 37) % 100}%;--d:${(i * 53) % 90}0ms;--s:${18 + ((i * 7) % 5) * 5}px">`).join('');
+    standingsModal.append(rain);
+    setTimeout(() => rain.remove(), 4000);
+  }
+
+  function winPage(match) {
+    const last = state.rounds[match.counted - 1];
+    const rows = ranking(match.totals).map(({ id, total, rank }) => {
+      const delta = R.roundDelta(last, id);
+      return `<li class="${id === match.winnerId ? 'first' : ''}">
+        <span class="rank" aria-label="المركز ${rank}">${rank}</span>${avatar(id)}
+        <span class="lane-name" dir="auto">${plainName(id)}</span>
+        <span class="lane-delta ${tone(delta)}" aria-label="نقاط الجولة">${signed(delta)}</span>
+        <strong aria-label="${points(total)}">${total}</strong></li>`;
+    }).join('');
+    return `
+      <header class="sheet-head"><button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
+      <div class="sheet-body">
+        <div class="hero"><img src="img/logo-on-red.svg" alt="" width="112" height="138">
+          <h2 id="standingsTitle">فاز ${name(match.winnerId)}</h2>
+          <p>${winSummary(match)}</p></div>
+        <ol class="final">${rows}</ol>
+      </div>
+      <footer class="sheet-foot">
+        <button class="primary" data-act="share-image" autofocus>مشاركة صورة النتيجة</button>
+        <div class="foot-buttons"><button class="secondary" data-act="share">نسخ كنص</button><button class="secondary" data-act="dismiss">كل الجولات</button></div>
+      </footer>`;
+  }
+
+  function winSummary(match) {
+    return `${points(match.totals[match.winnerId])} بعد ${roundsText(match.counted)}`;
   }
 
   function showStandings(animate) {
     const match = R.computeMatch(state.rounds);
     const { counted } = match;
+    const won = match.finished && !sheet;
+    standingsModal.classList.toggle('win', won);
+    if (won) {
+      standingsModal.innerHTML = winPage(match);
+      standingsModal.showModal();
+      prepareImage(match);
+      if (animate === true) animateStandings(match);
+      return;
+    }
     const next = openIndex();
     const button = sheet
       ? '<button class="primary" data-act="dismiss" autofocus>ارجع إلى الجولة</button>'
-      : match.finished
-        ? '<button class="primary" data-act="share" autofocus>نسخ النتيجة</button><button class="secondary" data-act="dismiss">عرض كل الجولات</button>'
-        : `<button class="primary" data-act="next-round" data-index="${next}" autofocus>ابدأ الجولة ${next + 1}</button>`;
+      : `<button class="primary" data-act="next-round" data-index="${next}" autofocus>ابدأ الجولة ${next + 1}</button>`;
     standingsModal.innerHTML = `
       <header class="sheet-head">
         <h2 id="standingsTitle">${counted ? `الترتيب بعد الجولة ${counted}` : 'الترتيب'}</h2>
@@ -652,6 +710,58 @@
   }
 
   /* ---------- مشاركة النتيجة ---------- */
+
+  /** تُرسم الصورة عند فتح شاشة الفوز، لأن آيفون يسمح بالمشاركة بعد الضغط مباشرة فقط. */
+  let resultImage = null;
+  function prepareImage(match) {
+    const ready = { file: null };
+    ready.promise = window.ResultImage.create({
+      winner: state.players[match.winnerId].name,
+      summary: winSummary(match),
+      date: new Intl.DateTimeFormat('ar-LY-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
+      rows: ranking(match.totals).map(({ id, total, rank }) => ({
+        player: id, rank, total, name: state.players[id].name, letter: String(initial(id)), isWinner: id === match.winnerId,
+      })),
+    }).then((blob) => {
+      ready.file = new File([blob], 'tarneeb-result.png', { type: 'image/png' });
+      return ready.file;
+    });
+    ready.promise.catch(() => {});
+    resultImage = ready;
+  }
+
+  async function shareImage() {
+    const image = resultImage;
+    let file;
+    try {
+      file = image.file || await image.promise;
+    } catch {
+      toast('تعذر تجهيز الصورة في هذا المتصفح. جرّب «نسخ كنص».');
+      return;
+    }
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+    showImage(file);
+  }
+
+  /** للأجهزة التي لا تدعم المشاركة المباشرة: تظهر الصورة لحفظها. */
+  function showImage(file) {
+    const url = URL.createObjectURL(file);
+    shareModal.innerHTML = `
+      <header class="sheet-head"><h2 id="shareTitle">صورة النتيجة</h2>
+        <button class="icon" data-act="dismiss" aria-label="إغلاق">${ico('close')}</button></header>
+      <img class="result-image" src="${url}" alt="صورة نتيجة المباراة">
+      <p>اضغط مطولًا على الصورة لحفظها أو مشاركتها.</p>
+      <a class="primary" href="${url}" download="tarneeb-result.png">تنزيل الصورة</a>`;
+    shareModal.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+    shareModal.showModal();
+  }
 
   function resultText(match) {
     // علامة الاتجاه في بداية كل سطر تبقي الترتيب صحيحًا مع الأسماء اللاتينية.
@@ -791,7 +901,15 @@
     },
     bid: (d) => {
       sheet.draft.bids[d.id] = Number(d.n);
+      sheet.openBid = null;
       changed();
+    },
+    'open-bid': (d) => {
+      sheet.openBid = Number(d.id);
+      renderSheet();
+      const picked = roundModal.querySelector(`.bids [data-id="${d.id}"][aria-pressed="true"]`);
+      picked.closest('.player').scrollIntoView({ block: 'nearest' });
+      picked.focus({ preventScroll: true });
     },
     dealer: chooseDealer,
     'set-dealer': (d) => setDealer(Number(d.id)),
@@ -831,6 +949,7 @@
     'save-round': requestSave,
     standings: showStandings,
     share: shareResult,
+    'share-image': shareImage,
     'next-round': (d) => {
       standingsModal.close();
       openRound(Number(d.index));
@@ -852,6 +971,7 @@
   function showView(view) {
     sheet.view = view;
     sheet.picker = null;
+    sheet.openBid = null;
     keepEdit();
     renderSheet();
     roundModal.querySelector('.sheet-body').scrollTop = 0;
@@ -861,7 +981,7 @@
    * بعد الانتقال إلى شاشة أخرى تُهمل الضغطة السريعة الثانية في المكان نفسه،
    * حتى لا تضغط على زر ظهر للتو تحت الإصبع.
    */
-  const SCREEN_ACTIONS = new Set(['enter', 'open-round', 'next-round', 'undo', 'to-tricks', 'to-bids', 'save-round',
+  const SCREEN_ACTIONS = new Set(['enter', 'bid', 'open-round', 'next-round', 'undo', 'to-tricks', 'to-bids', 'save-round',
     'confirm-yes', 'standings', 'dismiss', 'close-round']);
   let lastTap = { x: 0, y: 0 };
   let switched = { x: 0, y: 0, time: -Infinity };

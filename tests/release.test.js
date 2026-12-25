@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 test('رقم الإصدار واحد في الصفحة وفي ملف العمل بدون إنترنت', () => {
   const version = read('sw.js').match(/VERSION = '([^']+)'/)[1];
   const used = [...read('index.html').matchAll(/\?v=([\d.]+)/g)].map((m) => m[1]);
-  assert.equal(used.length, 3);
+  assert.equal(used.length, 4);
   used.forEach((v) => assert.equal(v, version));
 });
 

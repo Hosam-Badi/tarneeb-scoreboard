@@ -132,9 +132,11 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
   * **Start side (right in RTL):** Rank badge (`1st`, `2nd`, `3rd`, `4th`), player name (with `text-overflow: ellipsis` for long names), and the `👑 King` badge or the `⚔️` tie badge (`flex-shrink: 0`) as defined in *King Status*.
   * **End side (left in RTL):** Current cumulative total score (never below $0$).
 
+* **Fixed Main Button:** `سجّل الجولة X` stays fixed at the bottom of the main page. After the match ends it becomes `مباراة جديدة`.
+
 ### B. Scorecard Matrix (Round History Table)
 * Responsive table listing all played rounds and all 4 players. Rows are added as rounds are played.
-* Each cell displays the player's round result (or running total), with subtle inline markers (`💀`, `❤️`, or `❤️ -5`) when modifiers were applied.
+* Each cell displays the player's round result, then their bid and tricks (`طلب 4 أخذ 3`; Round 1 shows tricks only), then their running total, with inline markers (`💀`, `❤️`, or `❤️ -5`) when modifiers were applied. The undo button sits beside the table title.
 * Displays cumulative totals (floored at $0$) at the bottom or alongside standings.
 * Selecting any previously saved round reopens it in the **Tricks & Scoring** modal with all saved bids, tricks, `💀` states, and `❤️` transfers restored for editing.
 
@@ -153,6 +155,7 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 * **Action Buttons:** `Edit Bids` (opens the bid entry view for the active round, where bids 1 and 6 and bids below a player's mandatory minimum cannot be selected) and `Save & Next Round →` (commits round scores, updates matrix & standings, and opens the standings page). `Save & Next Round` is disabled while *Save Validation* fails.
 * **Minimum Bid Hint:** In the bid entry view, a player with 17 points or more has a badge beside their name showing their minimum bid, e.g. `أقل طلب 4`.
 * **Total in Bid Entry:** Every player's cumulative total is shown in large type on their row in the bid entry view.
+* **Folded Bids:** Once a player's bid is chosen, their row folds to one line with the bid and total. Tapping the line opens it to change the bid. A bid below the minimum stays open until corrected.
 * **Standings Button:** `الترتيب` in the modal header opens the standings page over the round without losing any entries.
 
 ### D. Heart Transfer Selection Pop-Up (`#modalHeartTransfer`)
@@ -191,11 +194,13 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
 ### F. Standings Page
 * Opens automatically after every newly saved round, and from the `الترتيب` button inside a round.
 * Shows all 4 players in rank order with their cumulative total, their points in the last counted round, and the `👑` or `⚔️` badge.
-* After a save, its main button starts the next round. When opened from inside a round, it returns to that round. When the match ends, it announces the winner.
+* After a save, its main button starts the next round. When opened from inside a round, it returns to that round.
+* **Win Screen:** When the match ends, a full red screen replaces this page, with the winner's name in large type, the final ranking, falling strawberries, and the sharing buttons. It reopens from the winner banner on the main page.
 
 ### G. Share Result
-* `نسخ النتيجة` appears only when the match has ended, on the final standings page and on the main page.
-* It copies the final result as plain text ready for WhatsApp: the winner, the number of rounds, and all 4 players in rank order with their totals. A short message confirms the copy.
+* Sharing is available only when the match has ended, on the win screen.
+* `مشاركة صورة النتيجة` draws a 1080×1350 picture with the winner, final ranking, and date, and opens the phone's share menu. Where direct sharing is not supported, the picture is shown so it can be saved.
+* `نسخ كنص` copies the final result as plain text ready for WhatsApp: the winner, the number of rounds, and all 4 players in rank order with their totals. A short message confirms the copy.
 * If the browser blocks copying, the text is shown selected so it can be copied by hand.
 
 ### H. Undo & New Game Confirmation
