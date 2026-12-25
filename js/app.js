@@ -177,9 +177,7 @@
   function splashPage() {
     const playing = state && R.computeMatch(state.rounds).counted > 0 && !R.computeMatch(state.rounds).finished;
     return `
-      <img class="logo" src="img/logo-on-red.svg" alt="" width="112" height="138">
-      <img class="word" src="img/word-on-red.svg" alt="طرنيب" width="268" height="103">
-      <h1 dir="ltr">tarneeb-scoreboard</h1>
+      <h1><img class="word" src="img/word-on-red.svg" alt="طرنيب" width="336" height="129"></h1>
       <button class="primary" data-act="enter">${playing ? 'أكمل المباراة' : 'ابدأ'}</button>`;
   }
 

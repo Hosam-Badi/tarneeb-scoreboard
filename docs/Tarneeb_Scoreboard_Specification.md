@@ -122,7 +122,7 @@ A player's cumulative total score **at the start of a round** (before that round
 The interface is mobile-first (tested down to `375px` viewport width with zero horizontal overflow) and consists of four core components. The whole interface is in Arabic and laid out right-to-left (see *E. Arabic Interface*).
 
 ### Start Screen
-* Shown when the link is opened: the logo (`img/logo-on-red.svg`), the word `طرنيب` with strawberries for its dots (`img/word-on-red.svg`), `tarneeb-scoreboard` in small type, and one button. Refreshing the same tab after entering does not show it again.
+* Shown when the link is opened: the word `طرنيب` in large type with strawberries for its dots (`img/word-on-red.svg`), and one button. Refreshing the same tab after entering does not show it again.
 * The button reads `ابدأ`, or `أكمل المباراة` when a match with saved rounds is in progress.
 
 ### A. Vertical Live Standings
@@ -243,7 +243,7 @@ All match data persists locally in the browser via `localStorage` so refreshing 
 
 ## 5. Visual Identity
 
-* **Logo:** A flat strawberry whose leaves form a crown. It is used in the page header, the winner banner, the progress tracks, and the app icon. The `طرنيب` wordmark appears with it on the start screen only.
+* **Logo:** A flat strawberry whose leaves form a crown. It is used in the page header, the winner banner, the progress tracks, and the app icon. The start screen shows only the `طرنيب` wordmark.
 * **Colors:** Strawberry red for headers, leaf green for primary actions and gains, gold for the King and the winner. Light and dark versions follow the device setting.
 * **Player Colors:** Each player has one fixed color, shown with the first letter of their name everywhere they appear.
 * **Icons:** Skull, heart, crown, tie, check, and warning are drawn in one style in `index.html`. The emoji in this document are references only, except in the copied result text.

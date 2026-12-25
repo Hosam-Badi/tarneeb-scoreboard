@@ -100,13 +100,17 @@ body:not(.splash)::before { content: ''; position: absolute; z-index: -1; inset:
 .avatar { flex: none; display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--player); color: var(--on-player); font-size: 1.0625rem; font-weight: 700; line-height: 1; }
 
 /* شاشة البداية: الشاشة كلها فراولة، بأوراقها في الأعلى وبذورها */
-.splash { background: var(--seeds) var(--brand); color: #fff; }
+/* تختفي البذور خلف الكلمة حتى تبقى واضحة */
+.splash { background: radial-gradient(closest-side, var(--brand) 78%, transparent) 50% 46% / 150vmin 78vmin no-repeat, var(--seeds) var(--brand); color: #fff; }
 .splash::before { content: ''; position: absolute; inset: 0 0 auto; block-size: 92px; background: url(../leaves.svg) 50% 0 / 104px 92px repeat-x; }
 .splash #app { min-block-size: 100vh; min-block-size: 100dvh; align-content: center; justify-items: center; gap: 0; text-align: center; }
-.logo { inline-size: min(40vw, 176px, 24vh); block-size: auto; margin-block-start: 72px; }
-.word { inline-size: min(66vw, 290px, 42vh); block-size: auto; margin-block-start: 20px; }
-.splash h1 { margin-block: 8px 32px; font-size: 1.125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.word { display: block; inline-size: min(84vw, 440px, 90vh); block-size: auto; }
+.splash h1 { margin-block: 56px 48px; }
 .splash .primary { inline-size: min(100%, 280px); min-block-size: 56px; background: #fff; color: #b5142f; font-size: 1.25rem; }
+
+@media (max-height: 420px) {
+  .splash::before { block-size: 46px; background-size: 52px 46px; }
+}
 
 /* الأزرار */
 .primary, .secondary, .danger {
