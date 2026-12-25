@@ -205,6 +205,8 @@ dialog::backdrop { background: rgb(4 24 19 / .6); }
 .foot-buttons { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
 .foot-buttons button { padding-inline: 8px; }
 
+.foot-buttons > :only-child { grid-column: 1 / -1; }
+.opening { padding-block: 10px; border-block-end: 1px solid var(--line); color: var(--muted); font-size: .9375rem; }
 .player { padding-block: 10px; }
 .player + .player { border-block-start: 1px solid var(--line); }
 .player-head { display: flex; align-items: center; gap: 8px; }

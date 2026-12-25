@@ -236,7 +236,7 @@
     }
     const index = openIndex();
     const round = state.rounds[index];
-    const started = IDS.some((id) => round.bids[id] !== null);
+    const started = round.noBids ? R.trickTotal(round) > 0 : IDS.some((id) => round.bids[id] !== null);
     return `<div class="actions">
       <button class="primary" data-act="open-round" data-index="${index}">
         <span>${started ? 'أكمل' : 'سجّل'} الجولة ${round.roundNumber}</span>
@@ -286,9 +286,10 @@
 
   function rulesHint() {
     return `<details class="rules"><summary>ملخص القواعد</summary><ul>
+      <li>الجولة الأولى بدون طلبات: كل أكلة بنقطة.</li>
       <li>طلب 0: ${signed(5)} إذا لم يأخذ أي أكلة، و${signed(-5)} إذا أخذ.</li>
       <li>طلب 2 إلى 5: يكسب طلبه أو يخسره.</li>
-      <li>طلب 7 أو أكثر: يكسب ضعف طلبه، أو يخسر الطلب بدون مضاعفة.</li>
+      <li>طلب 7 أو أكثر: يكسب ضعف طلبه أو يخسر ضعفه.</li>
       <li>طلب 1 وطلب 6 ممنوعان.</li>
       <li>أقل طلب إجباري: 3 من 17 نقطة، و4 من 22، و5 من 27.</li>
       <li>💀 تخصم 5. و❤️ تعطي 5 للاعب وتخصمها من لاعب آخر، مرة واحدة في الجولة.</li>
@@ -334,7 +335,7 @@
         <span>الموزّع: <b>${name(draft.dealerId)}</b></span>
         <button class="icon" data-act="go" data-step="1" data-key="next" aria-label="الجولة التالية" ${index >= last ? 'disabled' : ''}>←</button>
       </nav>
-      <div class="sheet-body">${IDS.map((id) => (isBids ? bidRow(id, draft, totals) : trickRow(id, draft, totals))).join('')}</div>
+      <div class="sheet-body">${draft.noBids ? '<p class="opening">الجولة الأولى بدون طلبات. سجّل أكلات كل لاعب، وكل أكلة بنقطة.</p>' : ''}${IDS.map((id) => (isBids ? bidRow(id, draft, totals) : trickRow(id, draft, totals))).join('')}</div>
       <footer class="sheet-foot">${isBids ? bidsFooter(draft, totals) : tricksFooter(draft, totals, editing)}</footer>`);
   }
 
@@ -390,7 +391,7 @@
           <button data-act="trick" data-id="${id}" data-step="-1" data-key="dec-${id}" aria-label="أنقص" ${tricks === 0 ? 'disabled' : ''}>−</button>
           <button class="count" data-act="pick" data-id="${id}" data-key="count-${id}" aria-expanded="${picking}" aria-label="${tricks} أكلة، اضغط للاختيار">${tricks}</button>
           <button data-act="trick" data-id="${id}" data-step="1" data-key="inc-${id}" aria-label="زد" ${tricks === 13 ? 'disabled' : ''}>+</button>
-          <button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>✅</button>
+          ${round.noBids ? '' : `<button class="fill-bid" data-act="fill" data-id="${id}" data-key="fill-${id}" aria-label="الأكلات تساوي الطلب" ${bid === null ? 'disabled' : ''}>✅</button>`}
         </div>
       </div>
       ${picking ? `<div class="picker" role="group" aria-label="اختر عدد أكلات ${plain}">
@@ -411,7 +412,7 @@
     return `<p class="status ${total === 13 ? 'good' : check.ok ? '' : 'bad'}">
         ${total === 13 ? '' : '⚠️ '}مجموع الأكلات: <b><bdi dir="ltr">${total} / 13</bdi></b>${why ? `<span>${why}</span>` : ''}</p>
       <div class="foot-buttons">
-        <button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>
+        ${round.noBids ? '' : '<button class="secondary" data-act="to-bids" data-key="bids">تعديل الطلبات</button>'}
         <button class="primary" data-act="save-round" data-key="main" ${check.ok ? '' : 'disabled'}>${editing ? 'حفظ التعديل' : 'حفظ وعرض الترتيب'}</button>
       </div>`;
   }

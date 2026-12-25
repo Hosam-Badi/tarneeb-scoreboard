@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const R = require('../js/rules.js');
 
 function round(bids, tricks, extra = {}) {
-  const r = R.createRound(1, 0);
+  const r = R.createRound(2, 0);
   R.IDS.forEach((id) => {
     r.bids[id] = bids[id];
     r.tricks[id] = tricks[id];
@@ -23,7 +23,35 @@ test('النقاط الأساسية', () => {
   assert.equal(R.baseScore(4, 3), -4);
   assert.equal(R.baseScore(7, 7), 14);
   assert.equal(R.baseScore(8, 8), 16);
-  assert.equal(R.baseScore(8, 7), -8);
+  assert.equal(R.baseScore(8, 7), -16);
+  assert.equal(R.baseScore(7, 6), -14);
+  assert.equal(R.baseScore(7, 9), 14);
+  assert.equal(R.baseScore(5, 4), -5);
+});
+
+test('الجولة الأولى بدون طلبات: كل أكلة بنقطة', () => {
+  const first = R.createRound(1, 0);
+  assert.equal(first.noBids, true);
+  assert.equal(R.createRound(2, 1).noBids, false);
+  Object.assign(first.tricks, { 0: 7, 1: 3, 2: 2, 3: 1 });
+  first.penalties[2] = true;
+  first.heartTransfer = { winnerId: 1, targetId: 3 };
+  assert.deepEqual(R.checkRound(first, [0, 0, 0, 0]), { ok: true, reason: null });
+  first.completed = true;
+  assert.deepEqual(R.computeMatch([first]).totals, [7, 8, 0, 0]);
+  first.tricks[0] = 6;
+  assert.equal(R.needsSaveConfirm(first), true);
+  const saved = R.hydrate({ players: [{}, {}, {}, {}], rounds: [JSON.parse(JSON.stringify(first))] });
+  assert.equal(saved.rounds[0].completed, true);
+  assert.equal(saved.rounds[0].noBids, true);
+});
+
+test('جولة أولى قديمة لُعبت بطلبات تبقى كما هي', () => {
+  const bids = { 0: 2, 1: 4, 2: 0, 3: 7 };
+  const old = (completed) => R.hydrate({ players: [{}, {}, {}, {}], rounds: [{ completed, bids, tricks: bids }] }).rounds[0];
+  assert.equal(old(true).noBids, false);
+  assert.equal(old(true).bids[3], 7);
+  assert.equal(old(false).noBids, true);
 });
 
 test('الطلب 1 و6 ممنوعان دائمًا', () => {

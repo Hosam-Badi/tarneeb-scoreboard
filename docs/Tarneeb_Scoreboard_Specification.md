@@ -15,7 +15,13 @@ This specification documents the standalone, client-side Tarneeb scoreboard web 
 
 ## 2. Scoring Rules & Mathematical Formula
 
-### Base Bid vs. Tricks Calculation
+### Round 1: No Bids
+* Round 1 is played **without bids**. Only the tricks won by each player are entered, and each trick is worth 1 point (e.g. 4 tricks = $+4$).
+* `💀`, `❤️`, the zero floor, and the 13-trick alert apply as in any other round.
+* Round 1 opens directly on trick entry. The bid entry view, `تعديل الطلبات`, and the `✅` quick-fill button are not shown.
+* Bidding starts from Round 2. A Round 1 that was already saved with bids before this rule keeps its bids and scoring.
+
+### Base Bid vs. Tricks Calculation (Round 2 Onward)
 Each player's base round score is determined by their bid and the number of tricks they win in that round:
 
 | Bid Type | Condition | Base Score | Example |
@@ -25,7 +31,7 @@ Each player's base round score is determined by their bid and the number of tric
 | **General Bids (2–5)** | `tricks >= bid` (Made) | $+\text{bid}$ | Bid 4, took 4 tricks = $+4$ |
 | **General Bids (2–5)** | `tricks < bid` (Failed) | $-\text{bid}$ | Bid 4, took 3 tricks = $-4$ |
 | **High Bids (7–13)** | `tricks >= bid` (Made) | $+(\text{bid} \times 2)$ | Bid 7 made = $+14$; Bid 8 made = $+16$ |
-| **High Bids (7–13)** | `tricks < bid` (Failed) | $-\text{bid}$ | Bid 8, took 7 tricks = $-8$ (not doubled) |
+| **High Bids (7–13)** | `tricks < bid` (Failed) | $-(\text{bid} \times 2)$ | Bid 7, took 6 tricks = $-14$; Bid 8, took 7 tricks = $-16$ |
 
 ### Allowed Bids
 * Allowed bids: **0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13**.
@@ -33,7 +39,7 @@ Each player's base round score is determined by their bid and the number of tric
 * There is no minimum for the combined bids of the 4 players.
 
 ### Save Validation
-A round can be saved once all 4 players have a valid bid. The trick total does **not** have to equal 13: any other total shows the `⚠️` indicator but can still be saved.
+A round can be saved once all 4 players have a valid bid (Round 1 needs no bids). The trick total does **not** have to equal 13: any other total shows the `⚠️` indicator but can still be saved.
 
 | Trick Total | No player bid 0 | At least one player bid 0 |
 | :--- | :--- | :--- |
@@ -76,8 +82,8 @@ $$\text{New Total Score} = \max\left(0,\; \text{Previous Total Score} + \text{Ro
 * **Bid 0 at Zero Points:** Player has $0$ pts and bids 0. If they win 0 tricks, the new total is $0 + 5 = 5$. If they win any trick, the new total is $\max(0, 0 - 5) = 0$.
 * **Heart Target at Zero Points:** A player with $0$ pts can be chosen as the `❤️` target. The $-5$ applies to their round delta and the zero floor still holds, while the winner receives the full $+5$.
 * **Zero-Floor Example 1 (Start of Match):** Player has $0$ pts, bids 2, wins 2 tricks ($+2$), and gets a `💀` penalty ($-5$). Round delta is $-3$. New total score is $\max(0, 0 - 3) = 0$.
-* **Zero-Floor Example 2 (Mid-Match Drop):** Player has $6$ pts, bids 8, wins 7 tricks ($-8$), and gets a `💀` penalty ($-5$). Round delta is $-13$. New total score is $\max(0, 6 - 13) = 0$.
-* **Normal Deduction Above Zero:** Player has $20$ pts, bids 8, wins 7 tricks ($-8$), and gets a `💀` penalty ($-5$). Round delta is $-13$. New total score is $\max(0, 20 - 13) = 7$.
+* **Zero-Floor Example 2 (Mid-Match Drop):** Player has $6$ pts, bids 8, wins 7 tricks ($-16$), and gets a `💀` penalty ($-5$). Round delta is $-21$. New total score is $\max(0, 6 - 21) = 0$.
+* **Normal Deduction Above Zero:** Player has $25$ pts, bids 8, wins 7 tricks ($-16$), and gets a `💀` penalty ($-5$). Round delta is $-21$. New total score is $\max(0, 25 - 21) = 4$.
 * **High Bid Made + Penalty:** Player has $10$ pts, bids 8, wins 8 tricks ($+16$), and gets a `💀` penalty ($-5$). Round delta is $+11$. New total score is $10 + 11 = 21$.
 
 ### King Status (`👑`)
@@ -141,7 +147,7 @@ The interface is mobile-first (tested down to `375px` viewport width with zero h
     * Active `❤️` state: rose-red border and glow (`#ff4d6d`).
   * **Center Controls:** Decrement (`-`) button, numeric trick counter (`0`–`13`; tapping it opens a grid of the numbers 0 to 13 under the player's row, and choosing one sets the tricks and closes the grid), Increment (`+`) button, and a **Quick-Fill Checkmark (`✅`)** button that instantly sets the player's tricks equal to their bid.
   * **Points Column (left side in RTL):** Live projected `Points` badge for that round, recalculating immediately on any trick, `💀`, or `❤️` change.
-* **Rules Hint Footer:** Compact reference line summarizing `Bid 0 = ±5`, `Bids 2–5 = ±Bid`, `Bids ≥ 7 = +Double Bid (if made) | -Bid (if failed)`, `Bids 1 and 6 not allowed`, `Minimum Total Score = 0`, `Match ends at 31`, and `Minimum Bid: 17+ pts = 3, 22+ pts = 4, 27+ pts = 5`.
+* **Rules Hint Footer:** Compact reference line summarizing `Bid 0 = ±5`, `Bids 2–5 = ±Bid`, `Bids ≥ 7 = +Double Bid (if made) | -Double Bid (if failed)`, `Bids 1 and 6 not allowed`, `Minimum Total Score = 0`, `Match ends at 31`, and `Minimum Bid: 17+ pts = 3, 22+ pts = 4, 27+ pts = 5`.
 * **Action Buttons:** `Edit Bids` (opens the bid entry view for the active round, where bids 1 and 6 and bids below a player's mandatory minimum cannot be selected) and `Save & Next Round →` (commits round scores, updates matrix & standings, and opens the standings page). `Save & Next Round` is disabled while *Save Validation* fails.
 * **Minimum Bid Hint:** In the bid entry view, a player with 17 points or more has a badge beside their name showing their minimum bid, e.g. `أقل طلب 4`.
 * **Total in Bid Entry:** Every player's cumulative total is shown in large type on their row in the bid entry view.
@@ -214,7 +220,8 @@ All match data persists locally in the browser via `localStorage` so refreshing 
       "roundNumber": 1,
       "dealerId": 0,
       "completed": false,
-      "bids": { "0": 2, "1": 4, "2": 0, "3": 7 },
+      "noBids": true,
+      "bids": { "0": null, "1": null, "2": null, "3": null },
       "tricks": { "0": 2, "1": 4, "2": 0, "3": 7 },
       "penalties": { "0": true, "1": false, "2": false, "3": false },
       "heartTransfer": { "winnerId": 1, "targetId": 2 }

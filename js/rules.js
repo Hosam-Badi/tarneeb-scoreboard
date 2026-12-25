@@ -22,15 +22,15 @@
 
   function baseScore(bid, tricks) {
     if (bid === 0) return tricks === 0 ? 5 : -5;
-    if (tricks < bid) return -bid;
-    return bid >= 7 ? bid * 2 : bid;
+    const value = bid >= 7 ? bid * 2 : bid;
+    return tricks >= bid ? value : -value;
   }
 
   /** نقاط اللاعب في الجولة، أو null إذا لم يطلب بعد. */
   function roundDelta(round, id) {
     const bid = round.bids[id];
-    if (bid === null) return null;
-    let score = baseScore(bid, round.tricks[id]);
+    if (bid === null && !round.noBids) return null;
+    let score = round.noBids ? round.tricks[id] : baseScore(bid, round.tricks[id]);
     if (round.penalties[id]) score -= 5;
     if (round.heartTransfer) {
       if (round.heartTransfer.winnerId === id) score += 5;
@@ -54,11 +54,13 @@
     return IDS.reduce((sum, id) => sum + round.tricks[id], 0);
   }
 
+  /** الجولة الأولى بدون طلبات (noBids): كل أكلة بنقطة. */
   function createRound(roundNumber, dealerId) {
     return {
       roundNumber,
       dealerId,
       completed: false,
+      noBids: roundNumber === 1,
       bids: { 0: null, 1: null, 2: null, 3: null },
       tricks: { 0: 0, 1: 0, 2: 0, 3: 0 },
       penalties: { 0: false, 1: false, 2: false, 3: false },
@@ -106,7 +108,7 @@
   }
 
   function bidsReady(round, totals) {
-    return IDS.every((id) =>
+    return round.noBids || IDS.every((id) =>
       round.bids[id] !== null && (isBidAllowed(round.bids[id], totals[id]) || wasPlayed(round, id)));
   }
 
@@ -140,8 +142,10 @@
     const rounds = raw.rounds.map((source, index) => {
       const r = source || {};
       const round = createRound(index + 1, (firstDealer + index) % 4);
+      // جولة أولى لُعبت بطلبات قبل هذه القاعدة تبقى كما هي.
+      if (index === 0) round.noBids = r.noBids === true || (r.completed !== true && !r.playedBids);
       for (const id of IDS) {
-        const bid = r.bids ? r.bids[id] : null;
+        const bid = !round.noBids && r.bids ? r.bids[id] : null;
         round.bids[id] = ALLOWED_BIDS.includes(bid) ? bid : null;
         round.tricks[id] = int(r.tricks && r.tricks[id], 13, 0);
         round.penalties[id] = !!(r.penalties && r.penalties[id] === true);
@@ -151,7 +155,7 @@
         round.heartTransfer = { winnerId: h.winnerId, targetId: h.targetId };
       }
       if (r.playedBids) round.playedBids = { ...r.playedBids };
-      round.completed = !open && r.completed === true && IDS.every((id) => round.bids[id] !== null);
+      round.completed = !open && r.completed === true && (round.noBids || IDS.every((id) => round.bids[id] !== null));
       if (!round.completed) open = true;
       return round;
     });
